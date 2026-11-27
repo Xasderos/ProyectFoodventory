@@ -8,8 +8,16 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.models import Product
-from app.schemas import ProductCreate, ProductRead, ProductUpdate, clean_aliases
-from app.services import catalog
+from app.schemas import (
+    DefaultsLoaded,
+    DefaultsRemove,
+    DefaultsRemoved,
+    ProductCreate,
+    ProductRead,
+    ProductUpdate,
+    clean_aliases,
+)
+from app.services import catalog, defaults
 
 router = APIRouter(prefix="/api/products", tags=["products"])
 DB = Annotated[Session, Depends(get_db)]
@@ -44,6 +52,22 @@ def create_product(data: ProductCreate, db: DB):
     return product
 
 
+@router.post("/defaults", response_model=DefaultsLoaded)
+def load_defaults(db: DB):
+    """Carga el catálogo predeterminado (solo lo que falta; nunca pisa productos del usuario)."""
+    ids = [p.id for p in defaults.load(db)]
+    db.commit()
+    return DefaultsLoaded(ids=ids)
+
+
+@router.post("/defaults/remove", response_model=DefaultsRemoved)
+def remove_defaults(data: DefaultsRemove, db: DB):
+    """Quita los predeterminados sin tocar (todos, o los `ids` de una carga para deshacerla)."""
+    n = defaults.remove(db, data.ids)
+    db.commit()
+    return DefaultsRemoved(removed=n)
+
+
 @router.patch("/{product_id}", response_model=ProductRead)
 def update_product(product_id: int, data: ProductUpdate, db: DB):
     product = _get_or_404(db, product_id)
@@ -51,6 +75,7 @@ def update_product(product_id: int, data: ProductUpdate, db: DB):
     name = changes.get("name", product.name)
     changes["aliases"] = clean_aliases(changes.get("aliases", product.aliases), name)
     _check_unique(db, [name, *changes["aliases"]], exclude_id=product.id)
+    product.builtin = False  # editado a mano: ya no es un predeterminado sin tocar
     if "name" in changes:
         product.key = catalog.key_of(name)
     for k, v in changes.items():

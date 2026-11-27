@@ -1,6 +1,8 @@
 // Cliente HTTP mínimo. Único punto que conoce las URLs del backend.
 import type {
   AuthStatus,
+  ConsumeOut,
+  Consumption,
   Item,
   ItemCreateInput,
   ItemInput,
@@ -90,6 +92,16 @@ export const api = {
   updateProduct: (id: number, data: Partial<ProductInput>) =>
     request<Product>(`/products/${id}`, json('PATCH', data)),
   deleteProduct: (id: number) => request<void>(`/products/${id}`, { method: 'DELETE' }),
+  // Catálogo predeterminado: cargar (solo lo que falta) · quitar los no tocados (todos o `ids`)
+  loadDefaults: () => request<{ ids: number[] }>('/products/defaults', { method: 'POST' }),
+  removeDefaults: (ids?: number[]) =>
+    request<{ removed: number }>('/products/defaults/remove', json('POST', { ids: ids ?? null })),
+
+  // Historial de consumo: gastar de lotes concretos (reparto FEFO en el cliente) y guardarlo
+  consume: (lots: { item_id: number; quantity: number }[], source = 'voice') =>
+    request<ConsumeOut>('/consumption', json('POST', { lots, source })),
+  undoConsume: (ids: number[]) => request<Item[]>('/consumption/undo', json('POST', { ids })),
+  listConsumption: (days = 30) => request<Consumption[]>(`/consumption?days=${days}`),
 
   // Acceso
   authStatus: () => request<AuthStatus>('/auth/status'),

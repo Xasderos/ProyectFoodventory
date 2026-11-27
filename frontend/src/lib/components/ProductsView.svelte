@@ -2,9 +2,12 @@
   Vista Catálogo de productos: los "modelos" que se recuerdan aunque se borren del inventario.
   Se rellena sola al añadir/editar en el inventario. Tocar = editar · 🛒 = a la lista de la compra
   · "+" = añadir al inventario (si ya hay, entra como lote nuevo con la fecha de hoy).
+  Filtro por categoría (chips) · al final, cargar/quitar el catálogo predeterminado (solo los que
+  no se han tocado: editarlos o usarlos en el inventario los hace tuyos).
 -->
 <script lang="ts">
   import { catalog } from '../catalog.svelte';
+  import { dragScroll } from '../dragScroll';
   import { inventory } from '../inventory.svelte';
   import { shopping } from '../shopping.svelte';
   import {
@@ -24,12 +27,22 @@
 
   let dialog: ProductDialog;
   let query = $state('');
+  let category = $state<string | null>(null);
+
+  const categories = $derived(
+    [...new Set(catalog.products.map((p) => p.category).filter((c): c is string => !!c))].sort(
+      (a, b) => a.localeCompare(b, 'es'),
+    ),
+  );
+  const builtin = $derived(catalog.products.filter((p) => p.builtin).length);
 
   const visible = $derived.by(() => {
     const q = norm(query.trim());
-    return q
-      ? catalog.products.filter((p) => norm(`${p.name} ${p.aliases.join(' ')} ${p.category ?? ''}`).includes(q))
-      : catalog.products;
+    return catalog.products.filter(
+      (p) =>
+        (!category || p.category === category) &&
+        (!q || norm(`${p.name} ${p.aliases.join(' ')} ${p.category ?? ''}`).includes(q)),
+    );
   });
 
   const loc = (p: Product) => LOCATIONS.find((l) => l.value === p.location);
@@ -69,6 +82,19 @@
     autocomplete="off"
     aria-label="Buscar en el catálogo"
   />
+  {#if categories.length > 1}
+    <nav class="hscroll cats" aria-label="Categoría" use:dragScroll>
+      <button class="chip" class:active={!category} onclick={() => (category = null)}>Todas</button>
+      {#each categories as c (c)}
+        <button
+          class="chip"
+          class:active={category === c}
+          aria-pressed={category === c}
+          onclick={() => (category = category === c ? null : c)}>{c}</button
+        >
+      {/each}
+    </nav>
+  {/if}
 </header>
 
 <main>
@@ -76,11 +102,14 @@
     <p class="state">Cargando…</p>
   {:else if visible.length === 0}
     <div class="state">
-      {#if query}
-        <p>Nada coincide con «{query}».</p>
+      {#if query || category}
+        <p>Nada coincide{query ? ` con «${query}»` : ''}{category ? ` en ${category}` : ''}.</p>
       {:else}
         <p>Aún no hay productos en el catálogo.</p>
         <small>Se guardan solos al añadir productos al inventario.</small>
+        <button class="primary load" onclick={() => catalog.loadDefaults()}
+          >Cargar catálogo predeterminado</button
+        >
       {/if}
     </div>
   {:else}
@@ -119,6 +148,26 @@
       {/each}
     </ul>
     <p class="hint">Se actualiza solo con lo último que añadas o edites en el inventario.</p>
+  {/if}
+  {#if catalog.loaded && catalog.products.length}
+    <section class="defaults" aria-label="Catálogo predeterminado">
+      <p>
+        <strong>Catálogo predeterminado</strong>
+        <small
+          >{builtin
+            ? `${plural(builtin, 'producto sin usar', 'productos sin usar')}. Los que edites o añadas al inventario pasan a ser tuyos.`
+            : 'Productos comunes con su vida útil y cómo salen en los tickets.'}</small
+        >
+      </p>
+      <div>
+        <button class="ghost" onclick={() => catalog.loadDefaults()}
+          >{builtin ? 'Completar' : 'Cargar'}</button
+        >
+        {#if builtin}
+          <button class="ghost" onclick={() => catalog.removeDefaults()}>Quitar</button>
+        {/if}
+      </div>
+    </section>
   {/if}
 </main>
 
@@ -171,6 +220,43 @@
   .cart.listed {
     background: var(--accent);
     border-color: var(--accent);
+  }
+  .cats {
+    margin-top: var(--sp-2);
+  }
+  .load {
+    margin-top: var(--sp-3);
+    min-height: 44px;
+    padding: 0 var(--sp-4);
+  }
+  .defaults {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2);
+    margin: var(--sp-4) 0 calc(var(--sp-4) + 72px); /* sitio para el + flotante */
+    padding: var(--sp-3);
+    border: 1px dashed var(--border);
+    border-radius: var(--radius);
+  }
+  .defaults p {
+    flex: 1 1 14rem;
+    margin: 0;
+    display: grid;
+    gap: 2px;
+  }
+  .defaults small {
+    color: var(--text-muted);
+    font-size: 0.8rem;
+  }
+  .defaults div {
+    display: flex;
+    gap: var(--sp-2);
+  }
+  .defaults button {
+    min-height: 40px;
+    padding: 0 var(--sp-3);
   }
   .hint {
     text-align: center;

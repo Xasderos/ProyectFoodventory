@@ -1,0 +1,116 @@
+"""Catálogo predeterminado: productos comunes en España (app/data/catalog_es.txt) con alias de
+ticket/marca y vida útil conservadora. Se siembra UNA vez al arrancar (seed_once, app/seed.py) y
+desde Productos se puede volver a cargar (solo añade lo que falta) o quitar (solo los que siguen
+sin tocar: `builtin`; editar o dar de alta en el inventario los hace del usuario).
+
+Al cargar nunca se pisa nada del usuario: se salta un producto si su nombre ya existe (sin
+mayúsculas/tildes, singular/plural) y se descartan los alias ya usados por otro producto.
+"""
+
+import unicodedata
+from functools import cache
+from pathlib import Path
+
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
+
+from app.models import Location, Meta, Product, Unit
+from app.schemas import ProductCreate
+from app.services.catalog import key_of
+
+DATA = Path(__file__).resolve().parent.parent / "data" / "catalog_es.txt"
+SEED_KEY = "default_catalog"
+LOCATIONS = {
+    "N": Location.fridge,
+    "C": Location.freezer,
+    "A": Location.cupboard,
+    "O": Location.other,
+}
+
+
+def parse(text: str) -> list[ProductCreate]:
+    """`## Categoría` y luego `Nombre | cantidad unidad | N/C/A/O | días o - | alias; alias`."""
+    out: list[ProductCreate] = []
+    category = None
+    for n, line in enumerate(text.splitlines(), 1):
+        line = line.strip()
+        if not line or line.startswith("#") and not line.startswith("##"):
+            continue
+        if line.startswith("##"):
+            category = line[2:].strip()
+            continue
+        try:
+            name, qty, loc, days, *rest = [f.strip() for f in line.split("|")]
+            q, unit = qty.split()
+            out.append(
+                ProductCreate(
+                    name=name,
+                    quantity=float(q),
+                    unit=Unit(unit),
+                    location=LOCATIONS[loc],
+                    category=category,
+                    expiry_days=None if days == "-" else int(days),
+                    aliases=[a for a in (rest[0].split(";") if rest else []) if a.strip()],
+                )
+            )
+        except (ValueError, KeyError) as e:
+            raise ValueError(f"{DATA.name}:{n}: {line!r} ({e})") from e
+    return out
+
+
+@cache
+def products() -> list[ProductCreate]:
+    return parse(DATA.read_text(encoding="utf-8"))
+
+
+def _loose(name: str) -> set[str]:
+    """Claves laxas (sin tildes, singular/plural) para no duplicar «Platano» con «Plátano»."""
+    k = "".join(
+        c for c in unicodedata.normalize("NFD", key_of(name)) if unicodedata.category(c) != "Mn"
+    )
+    out = {k, f"{k}s", f"{k}es"}
+    if k.endswith("es"):
+        out.add(k[:-2])
+    if k.endswith("s"):
+        out.add(k[:-1])
+    return out
+
+
+def load(db: Session) -> list[Product]:
+    """Añade los predeterminados que faltan. Devuelve los añadidos (sin commit)."""
+    taken: set[str] = set()
+    for p in db.scalars(select(Product)):
+        for n in [p.name, *(p.aliases or [])]:
+            taken |= _loose(n)
+    added = []
+    for d in products():
+        if key_of(d.name) in taken or _loose(d.name) & taken:
+            continue
+        aliases = [a for a in d.aliases if not _loose(a) & taken]
+        for n in [d.name, *aliases]:
+            taken |= _loose(n)
+        p = Product(**d.model_dump(exclude={"aliases"}), aliases=aliases, key=key_of(d.name))
+        p.builtin = True
+        db.add(p)
+        added.append(p)
+    db.flush()
+    return added
+
+
+def remove(db: Session, ids: list[int] | None = None) -> int:
+    """Quita los predeterminados sin tocar (todos o solo `ids`). No toca el inventario."""
+    stmt = delete(Product).where(Product.builtin.is_(True))
+    if ids is not None:
+        stmt = stmt.where(Product.id.in_(ids))
+    return db.execute(stmt).rowcount
+
+
+def seed_once(db: Session) -> int | None:
+    """Primera vez (BD nueva o recién actualizada): carga el catálogo. Luego nunca más, aunque se
+    quite (el usuario decide). Devuelve cuántos ha añadido o None si ya estaba sembrado."""
+    if db.get(Meta, SEED_KEY) is not None:
+        return None
+    n = len(load(db))
+    db.add(Meta(key=SEED_KEY, value=str(n)))
+    db.commit()
+    return n

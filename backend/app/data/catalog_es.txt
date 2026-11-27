@@ -1,0 +1,438 @@
+# Catálogo predeterminado de Foodventory (productos comunes en España).
+# Formato:  Nombre | cantidad unidad | ubicación | vida útil en días | alias; alias…
+#  - cantidad habitual al comprar; unidad: unit | g | kg | ml | l
+#  - ubicación: N nevera · C congelador · A armario/despensa · O otros (frutero, encimera)
+#  - vida útil CONSERVADORA desde la compra, sin abrir y en esa ubicación ("-" = sin fecha).
+#    Más corta que la fecha habitual del envase: mejor avisar antes que tirar comida.
+#  - alias: cómo sale en tickets (Mercadona/Hacendado, Lidl/Milbona, Carrefour, Dia, Alcampo/Auchan,
+#    Eroski, Consum…: abreviaturas y nombres de marca convertidos en genéricos). Sin alias genéricos
+#    («Leche», «Queso»): un alias renombra lo que se añade con ese nombre.
+#  - «## Categoría» se aplica a las líneas que siguen.
+
+## Lácteos
+Leche entera | 6 l | A | 75 | Leche ent; L. entera; Leche entera brick
+Leche semidesnatada | 6 l | A | 75 | Leche semi; Leche semidesn; L. semidesnatada; Leche semidesnat
+Leche desnatada | 6 l | A | 75 | Leche desn; L. desnatada; Leche desnat
+Leche sin lactosa | 6 l | A | 75 | Leche s/lactosa; Leche sin lact; Leche s/lact; Leche semi sin lactosa
+Leche fresca | 1 l | N | 5 | Leche fresca entera; Leche pasteurizada
+Bebida de avena | 1 l | A | 150 | Bebida avena; Leche de avena
+Bebida de soja | 1 l | A | 150 | Bebida soja; Leche de soja
+Bebida de almendra | 1 l | A | 150 | Bebida almendra; Leche de almendras
+Batido de cacao | 6 unit | A | 90 | Batido chocolate; Batido cacao; Cacaolat; Puleva batido
+Yogur natural | 8 unit | N | 18 | Yogur nat; Yog natural; Yog. natural; Yogures naturales
+Yogur natural azucarado | 8 unit | N | 18 | Yogur azucarado; Yog azucarado
+Yogur desnatado | 8 unit | N | 18 | Yogur desn; Yog desnatado; Yogur 0%
+Yogur griego | 6 unit | N | 18 | Yog griego; Yogur estilo griego; Griego natural
+Yogur de sabores | 8 unit | N | 18 | Yogur sabores; Yog sabores; Yogur fresa; Yogur limon
+Yogur líquido | 6 unit | N | 18 | Yogur para beber; Yog liquido; Yogur bebible
+Bífidus | 4 unit | N | 18 | Bifidus natural; Bifidus activo; Activia
+Kéfir | 1 unit | N | 14 | Kefir natural; Kefir de leche
+Leche fermentada | 6 unit | N | 18 | Actimel; L. casei; Bebida lactea fermentada
+Natillas | 4 unit | N | 18 | Natillas vainilla; Natillas de huevo
+Flan | 4 unit | N | 18 | Flan de huevo; Flan vainilla
+Cuajada | 4 unit | N | 14 | Cuajada natural
+Arroz con leche | 4 unit | N | 14 | Postre arroz con leche
+Petit suisse | 6 unit | N | 18 | Petit; Danonino; Petit fresa
+Mousse de chocolate | 4 unit | N | 14 | Mousse chocolate
+Mantequilla | 250 g | N | 60 | Mantequilla sin sal; Mantequilla con sal; Mantequilla barra
+Margarina | 250 g | N | 60 | Tulipan; Flora; Margarina vegetal
+Nata para cocinar | 200 ml | A | 90 | Nata cocinar; Nata cocina; Nata liquida cocinar
+Nata para montar | 200 ml | N | 21 | Nata montar; Nata 35%
+Leche condensada | 1 unit | A | 300 | Leche condens; La Lechera
+Leche evaporada | 1 unit | A | 300 | Leche evap; Ideal leche evaporada
+Huevos | 12 unit | N | 20 | Huevos L; Huevos M; Huevos XL; Huevos frescos; Huevos camperos; Docena huevos
+Claras de huevo | 1 unit | N | 10 | Claras pasteurizadas; Claras liquidas
+
+## Quesos
+Queso fresco | 1 unit | N | 8 | Queso fresco batido; Queso fresco tarrina
+Queso de Burgos | 1 unit | N | 8 | Q. Burgos; Queso Burgos; Burgos light
+Mozzarella | 1 unit | N | 12 | Mozzarella fresca; Mozzarella bola; Mozarella
+Mozzarella rallada | 1 unit | N | 20 | Mozzarella rallada pizza; Queso pizza
+Queso rallado | 1 unit | N | 20 | Q. rallado; Queso rallado 4 quesos; Queso rallado fundir
+Queso en lonchas | 1 unit | N | 20 | Q. lonchas; Queso lonchas; Queso tierno lonchas; Lonchas queso
+Queso para sándwich | 1 unit | N | 30 | Queso sandwich; Queso fundido lonchas; Lonchas fundido
+Queso tierno | 1 unit | N | 30 | Q. tierno; Queso tierno cuña
+Queso semicurado | 1 unit | N | 45 | Q. semicurado; Queso semi; Queso semicurado cuña
+Queso curado | 1 unit | N | 60 | Q. curado; Queso curado cuña; Queso viejo
+Queso manchego | 1 unit | N | 60 | Q. manchego; Manchego curado; Manchego semicurado
+Queso de cabra | 1 unit | N | 20 | Rulo de cabra; Q. cabra; Rulo cabra
+Queso crema | 1 unit | N | 20 | Queso untar; Queso para untar; Philadelphia; Queso crema light
+Queso azul | 1 unit | N | 20 | Roquefort; Gorgonzola; Cabrales
+Queso brie | 1 unit | N | 18 | Brie; Camembert
+Parmesano | 1 unit | N | 60 | Parmigiano; Grana padano; Parmesano rallado
+Queso feta | 1 unit | N | 20 | Feta
+Queso en porciones | 1 unit | N | 60 | Quesitos; El Caserio; La vaca que rie
+Requesón | 1 unit | N | 8 | Requeson
+
+## Carne
+Pechuga de pollo | 500 g | N | 2 | Pech pollo; Pechuga pollo; Filete pechuga pollo; Pechuga pollo fileteada
+Muslos de pollo | 1 kg | N | 2 | Muslo pollo; Contramuslo pollo; Jamoncitos pollo
+Pollo entero | 1 unit | N | 2 | Pollo limpio; Pollo entero limpio
+Alitas de pollo | 500 g | N | 2 | Alas pollo; Alitas pollo
+Pollo troceado | 1 kg | N | 2 | Pollo troceado limpio; Pollo trozos
+Carne picada de ternera | 500 g | N | 1 | Picada ternera; Carne picada vacuno
+Carne picada mixta | 500 g | N | 1 | Picada mixta; Carne picada cerdo vacuno; Picado mixto
+Filetes de ternera | 500 g | N | 2 | Filete ternera; Filetes añojo; Ternera filetes
+Ternera para guisar | 500 g | N | 2 | Ternera guisar; Carne guisar; Estofado ternera; Ragout ternera
+Entrecot | 2 unit | N | 3 | Entrecot vacuno; Entrecot ternera; Chuleton
+Lomo de cerdo | 500 g | N | 3 | Lomo cerdo; Cinta de lomo; Lomo cerdo filetes
+Chuletas de cerdo | 500 g | N | 3 | Chuleta cerdo; Chuletas aguja; Chuletas lomo
+Costillas de cerdo | 1 kg | N | 2 | Costilla cerdo; Costillar cerdo
+Solomillo de cerdo | 500 g | N | 3 | Solomillo cerdo
+Secreto ibérico | 500 g | N | 3 | Secreto iberico; Presa iberica; Pluma iberica
+Panceta | 500 g | N | 3 | Panceta cerdo; Tiras panceta; Panceta fresca
+Hamburguesas | 4 unit | N | 2 | Burger meat; Hamburguesa vacuno; Hamburguesa mixta; Hamburguesa pollo
+Salchichas frescas | 1 unit | N | 3 | Salchicha fresca; Salchichas cerdo; Longaniza fresca
+Chorizo fresco | 1 unit | N | 3 | Chorizo criollo; Chorizo parrilla
+Filetes de pavo | 500 g | N | 2 | Filete pavo; Pechuga pavo filetes
+Conejo | 1 unit | N | 2 | Conejo troceado; Conejo entero
+Cordero | 500 g | N | 2 | Chuletas cordero; Pierna cordero; Paletilla cordero
+Carne para pinchos | 500 g | N | 2 | Pinchos morunos; Brochetas
+
+## Embutidos
+Jamón serrano | 1 unit | N | 45 | Jamon serrano; Jamon serr; Jamon serrano lonchas; Jamon curado
+Jamón ibérico | 1 unit | N | 45 | Jamon iberico; Jamon ib; Paleta iberica
+Jamón cocido | 1 unit | N | 12 | Jamon cocido; Jamon york; Jamon dulce; Fiambre jamon cocido; Jamon cocido extra
+Pechuga de pavo en lonchas | 1 unit | N | 12 | Pechuga pavo; Pavo lonchas; Fiambre pavo; Pechuga de pavo
+Chorizo | 1 unit | N | 45 | Chorizo extra; Chorizo lonchas; Chorizo sarta; Chorizo iberico
+Salchichón | 1 unit | N | 45 | Salchichon; Salchichon extra; Salchichon iberico
+Lomo embuchado | 1 unit | N | 45 | Lomo curado; Lomo iberico; Caña de lomo
+Fuet | 1 unit | A | 45 | Espetec; Fuet extra
+Mortadela | 1 unit | N | 12 | Mortadela lonchas; Mortadela olivas
+Chopped | 1 unit | N | 12 | Chopped pork; Chopped cerdo
+Bacon | 1 unit | N | 20 | Bacon lonchas; Bacon tiras; Bacon ahumado; Beicon
+Taquitos de jamón | 1 unit | N | 30 | Taquitos jamon; Tacos jamon
+Salchichas Frankfurt | 1 unit | N | 30 | Salchichas frankfurt; Salchicha cocida; Salchichas cocidas; Salchichas pollo
+Sobrasada | 1 unit | N | 45 | Sobrasada mallorca
+Morcilla | 1 unit | N | 10 | Morcilla burgos; Morcilla arroz; Morcilla cebolla
+Butifarra | 1 unit | N | 7 | Butifarra fresca
+Paté | 1 unit | A | 180 | Pate; Pate higado; Pate cerdo; Foie gras
+
+## Pescado y marisco
+Salmón | 500 g | N | 1 | Salmon; Salmon fresco; Lomo salmon; Rodaja salmon
+Merluza | 500 g | N | 1 | Merluza fresca; Lomo merluza; Rodaja merluza
+Bacalao fresco | 500 g | N | 1 | Bacalao; Lomo bacalao
+Bacalao desalado | 500 g | N | 3 | Bacalao desalado lomo; Migas bacalao
+Dorada | 2 unit | N | 1 | Dorada racion
+Lubina | 2 unit | N | 1 | Lubina racion
+Sardinas | 500 g | N | 1 | Sardina; Sardinas frescas
+Boquerones | 500 g | N | 1 | Boqueron; Boquerones frescos
+Atún fresco | 500 g | N | 1 | Atun fresco; Atun rojo; Bonito fresco
+Gallo | 500 g | N | 1 | Gallo fresco; Filetes gallo
+Rape | 500 g | N | 1 | Cola rape
+Calamares | 500 g | N | 1 | Calamar; Calamar limpio; Chipirones
+Sepia | 500 g | N | 1 | Sepia limpia; Choco
+Gambas | 500 g | N | 1 | Gamba fresca; Gambon; Langostinos frescos
+Mejillones | 1 kg | N | 1 | Mejillon; Mejillones frescos; Mejillon malla
+Almejas | 500 g | N | 1 | Almeja; Almejas frescas; Chirlas
+Salmón ahumado | 1 unit | N | 14 | Salmon ahumado
+Boquerones en vinagre | 1 unit | N | 21 | Boquerones vinagre
+Surimi | 1 unit | N | 21 | Palitos cangrejo; Palitos surimi; Barritas surimi
+Gulas | 1 unit | N | 21 | Gulas del norte; La Gula del Norte; Sucedaneo angulas
+Anchoas | 1 unit | N | 90 | Anchoa; Filetes anchoa; Anchoas cantabrico
+
+## Congelados
+Guisantes congelados | 1 kg | C | 300 | Guisantes cong; Guisante congelado
+Judías verdes congeladas | 1 kg | C | 300 | Judias verdes cong; Judia verde congelada
+Espinacas congeladas | 1 kg | C | 300 | Espinacas cong; Espinaca congelada
+Menestra de verduras | 1 kg | C | 300 | Menestra; Menestra congelada
+Salteado de verduras | 1 unit | C | 300 | Salteado verduras; Verduras salteadas; Wok verduras
+Brócoli congelado | 1 kg | C | 300 | Brocoli congelado; Brocoli cong
+Coliflor congelada | 1 kg | C | 300 | Coliflor cong
+Maíz congelado | 1 unit | C | 300 | Maiz congelado
+Patatas fritas congeladas | 1 kg | C | 300 | Patatas prefritas; Patatas cong; Patatas fritas cong
+Pizza congelada | 1 unit | C | 180 | Pizza cong; Pizza barbacoa; Pizza 4 quesos; Pizza margarita
+Lasaña congelada | 1 unit | C | 180 | Lasaña; Lasagna; Lasaña boloñesa
+Croquetas | 1 unit | C | 180 | Croquetas jamon; Croquetas pollo; Croquetas cong
+Empanadillas | 1 unit | C | 180 | Empanadillas atun; Empanadillas cong
+San Jacobos | 1 unit | C | 180 | San jacobo; Sanjacobos
+Nuggets de pollo | 1 unit | C | 180 | Nuggets; Nuggets pollo
+Varitas de merluza | 1 unit | C | 300 | Varitas merluza; Palitos merluza; Barritas merluza
+Calamares a la romana | 1 unit | C | 300 | Calamares romana; Anillas calamar; Rabas
+Merluza congelada | 1 kg | C | 300 | Merluza cong; Filetes merluza congelada; Rodajas merluza congelada
+Gambas congeladas | 1 unit | C | 300 | Gamba pelada; Gambas peladas; Gambas cong; Langostino congelado; Langostinos cocidos
+Mejillones congelados | 1 unit | C | 300 | Mejillon cocido congelado; Carne mejillon
+Salmón congelado | 1 unit | C | 300 | Salmon congelado; Salmon cong
+Sepia congelada | 1 unit | C | 300 | Sepia cong; Choco congelado
+Pulpo cocido | 1 unit | N | 10 | Pulpo; Pata pulpo cocido
+Helado | 1 unit | C | 300 | Helado tarrina; Helado vainilla; Helado chocolate; Bombones helados; Cornetes
+Frutos rojos congelados | 1 unit | C | 300 | Frutos rojos cong; Frutas del bosque
+Masa de hojaldre | 1 unit | N | 21 | Hojaldre; Masa hojaldre; Lamina hojaldre
+Masa de pizza | 1 unit | N | 21 | Masa pizza; Base pizza
+Masa de empanada | 1 unit | N | 21 | Masa empanada; Obleas empanadillas
+Hielo | 1 unit | C | - | Bolsa hielo; Cubitos
+
+## Fruta
+Plátano | 1 kg | O | 5 | Platano; Platano canarias; Platanos de Canarias; Banana
+Manzana | 1 kg | N | 20 | Manzana golden; Manzana fuji; Manzana royal gala; Manzana pink lady; Manzana granny smith
+Pera | 1 kg | O | 5 | Pera conferencia; Pera ercolini; Pera blanquilla
+Naranja | 2 kg | O | 12 | Naranja mesa; Naranjas malla
+Naranja de zumo | 4 kg | O | 12 | Naranja zumo; Naranjas zumo
+Mandarina | 1 kg | O | 8 | Mandarinas; Clementina; Clementinas
+Limón | 500 g | N | 21 | Limon; Limones malla
+Lima | 2 unit | N | 14 | Limas
+Uva | 500 g | N | 5 | Uva blanca; Uva negra; Uva sin semillas; Uvas
+Fresas | 500 g | N | 3 | Fresa; Freson; Fresas tarrina
+Kiwi | 1 kg | N | 14 | Kiwi verde; Kiwi gold; Kiwis
+Melocotón | 1 kg | O | 4 | Melocoton; Paraguayo; Paraguayos
+Nectarina | 1 kg | O | 4 | Nectarina amarilla; Nectarinas
+Albaricoque | 500 g | O | 3 | Albaricoques
+Ciruela | 500 g | O | 4 | Ciruelas; Ciruela roja
+Cerezas | 500 g | N | 4 | Cereza; Picotas
+Melón | 1 unit | O | 7 | Melon; Melon piel de sapo; Melon galia; Melon cantalupo
+Sandía | 1 unit | O | 7 | Sandia; Sandia sin pepitas; Sandia baja en semillas
+Piña | 1 unit | O | 5 | Piña; Piña tropical
+Mango | 1 unit | O | 5 | Mangos
+Aguacate | 2 unit | O | 4 | Aguacates; Aguacate hass; Aguacates malla
+Arándanos | 1 unit | N | 7 | Arandanos; Arandano
+Frambuesas | 1 unit | N | 3 | Frambuesa
+Granada | 2 unit | O | 14 | Granadas
+Higos | 500 g | N | 3 | Higo; Brevas
+Caqui | 1 kg | O | 5 | Caquis; Persimon
+Chirimoya | 1 unit | O | 4 | Chirimoyas
+Papaya | 1 unit | O | 4 | Papayas
+Coco | 1 unit | O | 14 | Coco entero
+Fruta cortada | 1 unit | N | 3 | Fruta troceada; Piña cortada; Macedonia fresca
+
+## Verdura
+Tomate | 1 kg | O | 5 | Tomate pera; Tomate rama; Tomate ensalada; Tomate canario; Tomate kumato; Tomates
+Tomate cherry | 1 unit | N | 7 | Cherry; Tomate cherry tarrina; Tomatitos
+Lechuga | 1 unit | N | 4 | Lechuga iceberg; Lechuga romana; Cogollos; Cogollos de Tudela; Lechuga hoja de roble
+Ensalada en bolsa | 1 unit | N | 3 | Bolsa ensalada; Ensalada mezcla; Mezclum; Ensalada 4 estaciones
+Canónigos | 1 unit | N | 3 | Canonigos
+Rúcula | 1 unit | N | 3 | Rucula
+Espinacas frescas | 1 unit | N | 3 | Espinacas; Espinaca fresca; Brotes espinaca
+Cebolla | 2 kg | A | 30 | Cebollas; Cebolla malla; Cebolla grano de oro
+Cebolla morada | 1 kg | A | 30 | Cebolla roja; Cebollas moradas
+Cebolleta | 1 unit | N | 7 | Cebolletas; Cebolla tierna; Cebollino
+Ajo | 1 unit | A | 45 | Ajos; Cabeza ajo; Ajos malla
+Ajo picado | 1 unit | N | 30 | Ajo picado bote; Ajo triturado
+Patata | 3 kg | A | 21 | Patatas; Patata malla; Patata nueva; Patata agria; Patata guarnicion
+Boniato | 1 kg | A | 21 | Boniatos; Batata
+Zanahoria | 1 kg | N | 14 | Zanahorias; Zanahoria bolsa; Zanahoria malla
+Pimiento rojo | 1 unit | N | 7 | Pimiento rojo lamuyo; Pimientos rojos
+Pimiento verde | 1 unit | N | 7 | Pimiento verde italiano; Pimientos verdes
+Pimientos de Padrón | 1 unit | N | 5 | Pimientos padron; Pimiento padron
+Calabacín | 1 unit | N | 5 | Calabacin; Calabacines
+Berenjena | 1 unit | N | 5 | Berenjenas
+Pepino | 1 unit | N | 7 | Pepinos
+Brócoli | 1 unit | N | 4 | Brocoli; Brecol; Brocoli bandeja
+Coliflor | 1 unit | N | 5 | Coliflor entera
+Repollo | 1 unit | N | 14 | Col; Repollo liso; Col rizada
+Lombarda | 1 unit | N | 14 | Col lombarda
+Judías verdes | 500 g | N | 4 | Judias verdes; Judia verde; Judia plana; Bobby
+Champiñones | 1 unit | N | 4 | Champiñon; Champiñones laminados frescos; Champiñon bandeja
+Setas | 1 unit | N | 3 | Setas ostra; Setas variadas; Shiitake
+Puerro | 1 unit | N | 10 | Puerros
+Apio | 1 unit | N | 10 | Apio verde; Apio en rama
+Calabaza | 1 kg | A | 30 | Calabaza cacahuete; Calabaza troceada
+Alcachofas | 500 g | N | 4 | Alcachofa
+Espárragos verdes | 1 unit | N | 3 | Esparragos verdes; Esparrago verde; Trigueros
+Remolacha cocida | 1 unit | N | 14 | Remolacha; Remolacha envasada
+Rábanos | 1 unit | N | 7 | Rabanos; Rabanitos
+Jengibre | 1 unit | N | 14 | Jengibre fresco
+Perejil | 1 unit | N | 5 | Perejil fresco; Manojo perejil
+Cilantro | 1 unit | N | 5 | Cilantro fresco
+Albahaca | 1 unit | N | 5 | Albahaca fresca; Albahaca maceta
+Hierbabuena | 1 unit | N | 5 | Menta fresca; Menta
+Mazorca de maíz | 2 unit | N | 3 | Mazorcas maiz; Maiz mazorca
+Verdura para cocido | 1 unit | N | 4 | Verduras cocido; Bandeja cocido; Verdura cocido
+
+## Panadería
+Pan | 1 unit | O | 1 | Barra de pan; Barra pan; Pan barra; Baguette; Pan baguette; Chapata; Pan rustico; Pan de pueblo
+Pan integral | 1 unit | O | 2 | Barra integral; Pan integral barra
+Pan de molde | 1 unit | A | 7 | Pan molde; Pan molde blanco; Pan de molde blanco; Bimbo
+Pan de molde integral | 1 unit | A | 7 | Pan molde integral; Molde integral
+Pan sin corteza | 1 unit | A | 7 | Pan molde sin corteza; Sin corteza
+Pan de hamburguesa | 1 unit | A | 6 | Pan hamburguesa; Panecillos hamburguesa; Pan burger
+Pan de perrito | 1 unit | A | 6 | Pan perritos; Pan hot dog
+Pan de pita | 1 unit | A | 14 | Pita; Pan pita
+Tortillas de trigo | 1 unit | A | 30 | Tortillas trigo; Wraps; Tortitas mexicanas; Tortillas mexicanas; Fajitas
+Pan rallado | 1 unit | A | 180 | Pan rallado bolsa
+Pan tostado | 1 unit | A | 120 | Tostadas; Pan tostado integral; Biscotes
+Picos | 1 unit | A | 90 | Picos camperos; Picos de pan; Picatostes
+Regañás | 1 unit | A | 90 | Regañas; Regañas sevillanas
+Colines | 1 unit | A | 120 | Grissini; Palitos de pan
+Tortitas de arroz | 1 unit | A | 120 | Tortitas arroz; Tortitas maiz
+Croissants | 1 unit | A | 4 | Croissant; Cruasanes; Cruasan
+Magdalenas | 1 unit | A | 30 | Magdalena; Magdalenas largas; Muffins
+Bizcocho | 1 unit | A | 21 | Bizcocho marmol; Plum cake; Bizcocho casero
+Bollería | 1 unit | A | 21 | Bolleria; Donuts; Napolitanas; Palmeras; Caracolas
+Pan para tostar | 1 unit | A | 21 | Pan tostar; Rebanadas tostar
+
+## Despensa
+Arroz | 1 kg | A | 365 | Arroz redondo; Arroz largo; Arroz extra; Arroz SOS
+Arroz basmati | 1 kg | A | 365 | Basmati
+Arroz integral | 1 kg | A | 180 | Arroz int
+Arroz bomba | 1 kg | A | 365 | Arroz paella
+Arroz vaporizado | 1 kg | A | 365 | Arroz vaporizado largo; Arroz no se pasa
+Macarrones | 500 g | A | 365 | Macarron; Macarrones rayados; Penne; Plumas
+Espaguetis | 500 g | A | 365 | Spaghetti; Espagueti; Spaghettis
+Tallarines | 500 g | A | 365 | Tallarin; Tagliatelle; Fettuccine
+Fideos | 500 g | A | 365 | Fideo; Fideos finos; Fideo cabellin; Fideua
+Hélices | 500 g | A | 365 | Helices; Fusilli; Espirales
+Lacitos | 500 g | A | 365 | Farfalle; Pajaritas
+Placas de lasaña | 1 unit | A | 365 | Placas lasaña; Pasta lasaña; Placas canelones; Canelones
+Pasta fresca | 1 unit | N | 21 | Tortellini; Ravioli; Pasta fresca rellena; Gnocchi; Ñoquis
+Cuscús | 500 g | A | 365 | Cuscus; Couscous
+Quinoa | 500 g | A | 365 | Quinua
+Lentejas | 1 kg | A | 365 | Lenteja; Lenteja pardina; Lentejas pardinas; Lenteja castellana
+Garbanzos | 1 kg | A | 365 | Garbanzo; Garbanzo pedrosillano; Garbanzo lechoso
+Alubias | 1 kg | A | 365 | Alubia blanca; Alubia roja; Judias blancas; Fabes; Alubias blancas
+Lentejas cocidas | 1 unit | A | 365 | Lenteja cocida; Lentejas bote
+Garbanzos cocidos | 1 unit | A | 365 | Garbanzo cocido; Garbanzos bote
+Alubias cocidas | 1 unit | A | 365 | Alubia cocida; Alubias bote; Judias cocidas
+Harina de trigo | 1 kg | A | 180 | Harina; Harina trigo; Harina reposteria; Harina todo uso
+Harina de maíz | 1 unit | A | 365 | Maicena; Harina maiz; Almidon maiz
+Levadura | 1 unit | A | 90 | Levadura quimica; Royal; Gasificante
+Levadura de panadería | 1 unit | N | 21 | Levadura fresca; Levadura panaderia; Levadura seca
+Azúcar | 1 kg | A | - | Azucar; Azucar blanco; Azucar blanquilla
+Azúcar moreno | 1 kg | A | - | Azucar moreno; Azucar morena; Panela
+Edulcorante | 1 unit | A | 365 | Sacarina; Stevia; Sucralosa
+Sal | 1 kg | A | - | Sal fina; Sal marina; Sal yodada
+Sal gruesa | 1 kg | A | - | Sal gorda; Sal en escamas
+Aceite de oliva virgen extra | 1 l | A | 365 | AOVE; Aceite oliva virgen extra; Aceite oliva v.extra; Aceite oliva v. extra; Aceite virgen extra
+Aceite de oliva | 1 l | A | 365 | Aceite oliva; Aceite oliva suave; Aceite oliva intenso; Aceite de oliva suave
+Aceite de girasol | 1 l | A | 365 | Aceite girasol
+Vinagre | 1 unit | A | - | Vinagre vino; Vinagre de vino; Vinagre manzana; Vinagre de Jerez
+Vinagre balsámico | 1 unit | A | - | Vinagre balsamico; Crema balsamica; Balsamico Modena
+Tomate frito | 3 unit | A | 300 | Tomate frito brick; Tomate frito bote; Orlando
+Tomate triturado | 1 unit | A | 365 | Tomate triturado lata; Tomate rallado
+Tomate natural | 1 unit | A | 365 | Tomate natural entero; Tomate pelado; Tomate entero pelado
+Concentrado de tomate | 1 unit | A | 365 | Tomate concentrado; Pasta de tomate
+Salsa boloñesa | 1 unit | A | 300 | Boloñesa; Salsa bolognesa
+Salsa pesto | 1 unit | A | 180 | Pesto; Pesto genovese
+Pisto | 1 unit | A | 365 | Pisto bote; Pisto de verduras
+Atún en aceite | 3 unit | A | 730 | Atun aceite; Atun aceite oliva; Atun claro; Atun girasol; Atun en aceite de oliva; Atun pack
+Atún al natural | 3 unit | A | 730 | Atun natural; Atun al natural
+Bonito del norte | 1 unit | A | 730 | Bonito norte; Bonito aceite
+Sardinas en lata | 1 unit | A | 730 | Sardinas aceite; Sardinillas; Sardinas lata
+Caballa en lata | 1 unit | A | 730 | Caballa aceite; Filetes caballa; Caballa
+Mejillones en escabeche | 1 unit | A | 730 | Mejillones escabeche; Mejillon escabeche
+Berberechos | 1 unit | A | 730 | Berberecho; Berberechos al natural
+Navajas en lata | 1 unit | A | 730 | Navajas
+Calamares en su tinta | 1 unit | A | 730 | Calamares tinta; Chipirones en su tinta
+Pimientos del piquillo | 1 unit | A | 730 | Pimiento piquillo; Piquillos; Pimientos asados
+Espárragos blancos | 1 unit | A | 730 | Esparragos blancos; Esparrago blanco; Esparragos bote
+Maíz dulce | 3 unit | A | 730 | Maiz dulce; Maiz lata; Maiz
+Champiñones en lata | 1 unit | A | 730 | Champiñon laminado; Champiñones laminados lata; Champiñones lata
+Alcachofas en conserva | 1 unit | A | 730 | Corazones alcachofa; Alcachofas bote
+Aceitunas | 1 unit | A | 365 | Aceitunas verdes; Aceitunas negras; Aceituna manzanilla; Aceitunas rellenas; Aceituna gordal
+Pepinillos | 1 unit | A | 365 | Pepinillo; Pepinillos vinagre
+Alcaparras | 1 unit | A | 365 | Alcaparra; Alcaparrones
+Banderillas | 1 unit | A | 365 | Gildas; Encurtidos variados
+Melocotón en almíbar | 1 unit | A | 730 | Melocoton almibar; Pera en almibar; Piña en almibar; Fruta en almibar
+Caldo de pollo | 1 l | A | 180 | Caldo pollo; Caldo de ave; Caldo casero pollo; Caldo Aneto
+Caldo de verduras | 1 l | A | 180 | Caldo verduras; Caldo vegetal
+Caldo de pescado | 1 l | A | 180 | Caldo pescado; Fumet
+Caldo de cocido | 1 l | A | 180 | Caldo cocido; Caldo carne
+Pastillas de caldo | 1 unit | A | 365 | Avecrem; Pastillas caldo; Cubitos caldo; Maggi
+Sopa de sobre | 1 unit | A | 365 | Sopa sobre; Sopa fideos; Sopa instantanea
+Fideos instantáneos | 1 unit | A | 180 | Yatekomo; Noodles; Fideos orientales; Ramen
+Puré de patatas | 1 unit | A | 365 | Pure patatas; Pure de patata; Copos pure
+Gazpacho | 1 l | N | 14 | Gazpacho brick; Gazpacho andaluz; Alvalle
+Salmorejo | 1 l | N | 14 | Salmorejo cordobes
+Tortilla de patatas | 1 unit | N | 10 | Tortilla patata; Tortilla con cebolla; Tortilla sin cebolla
+Hummus | 1 unit | N | 7 | Humus; Hummus garbanzos
+Guacamole | 1 unit | N | 7 | Guacamole fresco
+Ensaladilla rusa | 1 unit | N | 5 | Ensaladilla; Ensalada rusa
+Pizza refrigerada | 1 unit | N | 7 | Pizza fresca; Pizza refrigerada jamon
+Sándwich preparado | 1 unit | N | 3 | Sandwich mixto; Sandwich vegetal; Sandwich
+Mayonesa | 1 unit | A | 180 | Mayonesa bote; Mahonesa; Hellmann's
+Ketchup | 1 unit | A | 180 | Tomate ketchup; Ketchup bote; Heinz ketchup
+Mostaza | 1 unit | A | 180 | Mostaza dijon; Mostaza antigua
+Salsa de soja | 1 unit | A | 365 | Salsa soja
+Salsa barbacoa | 1 unit | A | 180 | Salsa bbq
+Alioli | 1 unit | N | 30 | Salsa alioli; Allioli
+Salsa brava | 1 unit | A | 180 | Salsa picante
+Tabasco | 1 unit | A | 365 | Salsa tabasco; Sriracha
+Pimentón dulce | 1 unit | A | 365 | Pimenton dulce; Pimenton de la Vera
+Pimentón picante | 1 unit | A | 365 | Pimenton picante
+Pimienta negra | 1 unit | A | 365 | Pimienta negra molida; Pimienta grano; Pimienta
+Orégano | 1 unit | A | 365 | Oregano
+Comino | 1 unit | A | 365 | Comino molido
+Canela | 1 unit | A | 365 | Canela molida; Canela rama
+Curry | 1 unit | A | 365 | Curry en polvo; Curry molido
+Cúrcuma | 1 unit | A | 365 | Curcuma
+Laurel | 1 unit | A | 365 | Hojas laurel
+Perejil seco | 1 unit | A | 365 | Perejil deshidratado
+Azafrán | 1 unit | A | 365 | Azafran; Colorante alimentario; Colorante paella
+Nuez moscada | 1 unit | A | 365 | Nuez moscada molida
+Ajo en polvo | 1 unit | A | 365 | Ajo granulado; Ajo molido
+Tomillo | 1 unit | A | 365
+Sazonador | 1 unit | A | 365 | Sazonador carne; Especias pollo; Especias barbacoa
+Café molido | 250 g | A | 180 | Cafe molido; Cafe molido mezcla; Cafe molido natural; Cafe molido descafeinado
+Café en grano | 1 kg | A | 180 | Cafe grano; Cafe en grano
+Cápsulas de café | 1 unit | A | 300 | Capsulas cafe; Capsulas Nespresso; Capsulas Dolce Gusto; Capsulas compatibles
+Café soluble | 1 unit | A | 365 | Cafe soluble; Nescafe; Cafe instantaneo; Descafeinado soluble
+Té | 1 unit | A | 365 | Te negro; Te verde; Te rojo; Te infusion
+Infusiones | 1 unit | A | 365 | Manzanilla; Poleo menta; Tila; Rooibos; Infusion
+Cacao en polvo | 1 unit | A | 365 | Cola Cao; ColaCao; Nesquik; Cacao soluble; Cacao polvo
+Cereales | 1 unit | A | 180 | Cereales desayuno; Corn flakes; Copos de maiz; Cereales chocolate; Kellogg's
+Copos de avena | 500 g | A | 180 | Avena; Copos avena; Avena integral
+Muesli | 1 unit | A | 180 | Granola; Muesli frutas
+Galletas | 1 unit | A | 180 | Galleta; Galletas chocolate; Galletas rellenas; Cookies; Oreo
+Galletas María | 1 unit | A | 180 | Galleta maria; Galletas maria; Maria dorada; Tostarica
+Galletas digestive | 1 unit | A | 180 | Digestive; Galletas integrales; Galleta digestive
+Mermelada | 1 unit | A | 365 | Mermelada fresa; Mermelada melocoton; Confitura; Mermelada naranja
+Miel | 1 unit | A | - | Miel de flores; Miel de romero; Miel milflores
+Crema de cacao | 1 unit | A | 180 | Nocilla; Nutella; Crema cacao avellanas; Crema cacao
+Crema de cacahuete | 1 unit | A | 180 | Crema cacahuete; Mantequilla de cacahuete
+Chocolate negro | 1 unit | A | 365 | Chocolate negro 70%; Chocolate puro; Chocolate negro 85%
+Chocolate con leche | 1 unit | A | 365 | Chocolate leche; Tableta chocolate leche; Chocolate almendras
+Chocolate a la taza | 1 unit | A | 365 | Chocolate taza; Chocolate fondant; Chocolate postres
+Cacao puro | 1 unit | A | 365 | Cacao puro desgrasado; Cacao sin azucar
+Bombones | 1 unit | A | 180 | Ferrero; Bombones surtidos
+Turrón | 1 unit | A | 180 | Turron; Turron blando; Turron duro; Turron Jijona; Turron Alicante
+Almendras | 200 g | A | 180 | Almendra; Almendra cruda; Almendra tostada; Almendra marcona; Almendra laminada
+Nueces | 200 g | A | 90 | Nuez; Nueces peladas; Nuez pelada
+Cacahuetes | 200 g | A | 120 | Cacahuete; Cacahuete tostado; Cacahuetes fritos
+Pistachos | 200 g | A | 120 | Pistacho; Pistachos tostados
+Anacardos | 200 g | A | 120 | Anacardo
+Avellanas | 200 g | A | 120 | Avellana; Avellana tostada
+Pipas | 1 unit | A | 120 | Pipas girasol; Pipas peladas; Pipas calabaza; Facundo
+Frutos secos variados | 1 unit | A | 120 | Coctel frutos secos; Frutos secos; Mix frutos secos
+Pasas | 1 unit | A | 180 | Uvas pasas; Pasas sultanas
+Dátiles | 1 unit | A | 180 | Datiles; Datil
+Orejones | 1 unit | A | 180 | Albaricoques secos; Ciruelas pasas
+Semillas de chía | 1 unit | A | 365 | Chia; Semillas chia; Semillas lino; Lino
+Patatas fritas | 1 unit | A | 90 | Patatas chips; Patatas lisas; Patatas onduladas; Lay's; Patatas sal
+Snacks | 1 unit | A | 90 | Gusanitos; Cheetos; Doritos; Ganchitos; Aperitivos; Nachos
+Palomitas | 1 unit | A | 180 | Palomitas microondas; Maiz palomitas
+Gelatina | 1 unit | A | 365 | Gelatina neutra; Hojas gelatina; Gelatina fresa
+Natillas en polvo | 1 unit | A | 365 | Preparado natillas; Flan en polvo; Preparado flan
+Caramelos | 1 unit | A | 365 | Chucherias; Gominolas; Chicles; Golosinas
+Comida para bebé | 1 unit | A | 180 | Potitos; Papilla; Tarritos bebe
+Leche de fórmula | 1 unit | A | 180 | Leche formula; Leche continuacion; Leche crecimiento
+
+## Bebidas
+Agua | 6 l | A | - | Agua mineral; Agua mineral natural; Garrafa agua; Agua botella; Bezoya; Font Vella; Lanjaron
+Agua con gas | 1 l | A | - | Agua gas; Agua carbonatada; Vichy Catalan; Soda
+Refresco de cola | 2 l | A | 180 | Cola; Coca-Cola; Coca Cola; Pepsi; Cola zero; Coca-Cola zero; Refresco cola
+Refresco de naranja | 2 l | A | 180 | Fanta naranja; Kas naranja; Refresco naranja; Naranja con gas
+Refresco de limón | 2 l | A | 180 | Fanta limon; Kas limon; Refresco limon; Limon con gas
+Gaseosa | 1 l | A | 180 | La Casera; Sprite; 7up; Seven up
+Tónica | 1 l | A | 180 | Tonica; Schweppes; Agua tonica
+Bebida isotónica | 1 l | A | 180 | Isotonica; Aquarius; Powerade; Bebida isotonica
+Té frío | 1 l | A | 180 | Nestea; Te frio limon; Te helado
+Bebida energética | 4 unit | A | 180 | Red Bull; Monster; Energetica; Burn
+Zumo de naranja | 1 l | A | 180 | Zumo naranja; Zumo naranja brick; Nectar naranja; Zumo de naranja exprimida
+Zumo de naranja fresco | 1 l | N | 5 | Zumo naranja recien exprimido; Zumo exprimido refrigerado
+Zumo de piña | 1 l | A | 180 | Zumo piña; Nectar piña
+Zumo de melocotón | 1 l | A | 180 | Zumo melocoton; Nectar melocoton; Zumo melocoton uva
+Zumo multifrutas | 1 l | A | 180 | Zumo multifruta; Multifrutas; Zumo tropical; Bifrutas; Sunny
+Zumo de tomate | 1 l | A | 180 | Zumo tomate
+Horchata | 1 l | A | 120 | Horchata chufa; Horchata brick
+Leche de coco | 1 unit | A | 365 | Leche coco; Bebida coco
+Cerveza | 12 unit | A | 180 | Cerveza lata; Cerveza botellin; Cerveza tercio; Mahou; Estrella Damm; Estrella Galicia; Cruzcampo; San Miguel; Alhambra; Amstel; Heineken; Cerveza pack
+Cerveza sin alcohol | 6 unit | A | 180 | Cerveza 0,0; Cerveza 0.0; Sin alcohol; Cerveza tostada 0,0
+Clara con limón | 6 unit | A | 180 | Clara limon; Shandy; Radler
+Vino tinto | 1 unit | A | - | Rioja; Ribera del Duero; Vino tinto crianza; Tinto joven
+Vino blanco | 1 unit | A | - | Rueda; Albariño; Verdejo; Vino blanco joven
+Vino rosado | 1 unit | A | -
+Cava | 1 unit | A | - | Cava brut; Champan; Espumoso
+Sidra | 1 unit | A | 365 | Sidra natural; Sidra asturiana
+Tinto de verano | 1 l | A | 180 | Tinto verano; Vino con gaseosa
+Vermut | 1 unit | A | - | Vermouth; Martini
+Licores | 1 unit | A | - | Licor; Ron; Ginebra; Whisky; Vodka; Pacharan; Orujo; Brandy
+Vino para cocinar | 1 unit | A | - | Vino cocinar; Vino blanco cocinar; Vino de Jerez; Oloroso

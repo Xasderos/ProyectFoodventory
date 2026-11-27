@@ -176,15 +176,7 @@ class Inventory {
 
   /** Gasta `amount` de los lotes en orden FEFO (sin toast). Devuelve [lote, cantidad quitada]. */
   async spend(lots: Item[], amount: number): Promise<[Item, number][]> {
-    let left = amount;
-    const taken: [Item, number][] = [];
-    for (const lot of consumeOrder(lots)) {
-      if (left <= 0) break;
-      const take = Math.min(lot.quantity, left);
-      if (take <= 0) continue;
-      left = +(left - take).toFixed(3);
-      taken.push([lot, take]);
-    }
+    const taken = fefo(lots, amount);
     await Promise.all(taken.map(([lot, take]) => this.adjust(lot, -take)));
     return taken;
   }
@@ -228,3 +220,22 @@ class Inventory {
 }
 
 export const inventory = new Inventory();
+
+/** Reparto FEFO de `amount` entre los lotes: [lote, cantidad a quitar]. `stock` = lo disponible de
+ * cada lote (por defecto su cantidad; al gastar varias filas seguidas, lo que queda tras las previas). */
+export function fefo(
+  lots: Item[],
+  amount: number,
+  stock: (l: Item) => number = (l) => l.quantity,
+): [Item, number][] {
+  let left = amount;
+  const taken: [Item, number][] = [];
+  for (const lot of consumeOrder(lots)) {
+    if (left <= 0) break;
+    const take = +Math.min(stock(lot), left).toFixed(3);
+    if (take <= 0) continue;
+    left = +(left - take).toFixed(3);
+    taken.push([lot, take]);
+  }
+  return taken;
+}

@@ -1,7 +1,7 @@
 // Catálogo de productos ("modelos"). El backend lo actualiza solo con cada alta/edición del
 // inventario; aquí se lista, se usa para precargar el formulario de alta y se edita a mano.
 import { api } from './api';
-import { productKey } from './labels';
+import { plural, productKey } from './labels';
 import { toast } from './toast.svelte';
 import type { Product, ProductInput } from './types';
 
@@ -48,6 +48,42 @@ class Catalog {
     return prev;
   }
 
+  /** Carga el catálogo predeterminado (solo lo que falta) con Deshacer. */
+  async loadDefaults() {
+    try {
+      const { ids } = await api.loadDefaults();
+      await this.load();
+      if (!ids.length)
+        return toast.show('El catálogo predeterminado ya estaba cargado', null, 2500);
+      toast.show(`${plural(ids.length, 'producto añadido', 'productos añadidos')} al catálogo`, {
+        label: 'Deshacer',
+        run: async () => {
+          await api.removeDefaults(ids);
+          await this.load();
+        },
+      });
+    } catch (e) {
+      toast.show(`No se pudo cargar: ${(e as Error).message}`);
+    }
+  }
+
+  /** Quita los predeterminados que no se han tocado (los tuyos se quedan). Deshacer = recargar. */
+  async removeDefaults() {
+    try {
+      const { removed } = await api.removeDefaults();
+      await this.load();
+      toast.show(`${plural(removed, 'producto quitado', 'productos quitados')} del catálogo`, {
+        label: 'Deshacer',
+        run: async () => {
+          await api.loadDefaults();
+          await this.load();
+        },
+      });
+    } catch (e) {
+      toast.show(`No se pudo quitar: ${(e as Error).message}`);
+    }
+  }
+
   async update(id: number, data: Partial<ProductInput>) {
     const p = await api.updateProduct(id, data);
     await this.load();
@@ -64,7 +100,7 @@ class Catalog {
       toast.show(`No se pudo borrar: ${(e as Error).message}`);
       return;
     }
-    const { id: _id, updated_at: _u, ...data } = product;
+    const { id: _id, updated_at: _u, builtin: _b, ...data } = product;
     toast.show(`«${product.name}» quitado del catálogo`, {
       label: 'Deshacer',
       run: () => this.create(data),

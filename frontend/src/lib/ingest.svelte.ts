@@ -5,13 +5,15 @@
 //   texto libre con ese nombre se quita de la lista (ya está comprado).
 // - A la compra: alta por nombre (el backend la vincula si existe el producto) con la cantidad
 //   dicha pasada a la unidad del producto (también si solo está en el catálogo).
-// - Gastar (voz, «me he comido dos yogures»): resta de los lotes en casa en orden FEFO; sin cantidad
-//   dicha = todo lo que queda. Lo que no está en casa se ignora.
+// - Gastar (voz, «me he comido dos yogures»; también desde la vista Compra): resta de los lotes en
+//   casa en orden FEFO; sin cantidad dicha = todo lo que queda. Lo que no está en casa se ignora.
+//   Va en una sola petición que además lo guarda en el historial de consumo (/api/consumption).
+// - Quitar (voz, «ya no necesito pan ni huevos»): borra esas entradas de la lista de la compra.
 // - Tickets: si una línea acaba en un producto del catálogo con otro nombre (casada por palabras o
 //   renombrada a mano), ese nombre del ticket se guarda como alias → la próxima vez casa exacto.
 import { api } from './api';
 import { catalog } from './catalog.svelte';
-import { inventory } from './inventory.svelte';
+import { fefo, inventory } from './inventory.svelte';
 import { formatQty, isoInDays, plural, productKey, unitLabel } from './labels';
 import { convert, matchExact, matchFuzzy, type ParsedRow } from './parse';
 import { shopping } from './shopping.svelte';
@@ -52,7 +54,9 @@ export function resolve(row: ParsedRow): Resolved {
     else if (said === 'unit' && usual) quantity = +(row.quantity * usual).toFixed(3);
     else unit = said; // unidades incompatibles: se respeta lo dicho
   }
-  return { name, quantity, unit, product, lots, entry: shopping.byKey.get(productKey(name)) };
+  // En la lista: por el nombre final o, si es texto libre, por lo dicho («pan» → «Pan»).
+  const entry = shopping.byKey.get(productKey(name)) ?? matchExact(row.name, shopping.entries);
+  return { name, quantity, unit, product, lots, entry };
 }
 
 /** Cuánto se gastaría de una fila (en la unidad del producto) y lo que hay en casa; null si no hay
@@ -128,33 +132,74 @@ class Ingest {
     await this.finish(undo, summary(rows.length - failed, failed, 'al inventario', bought));
   }
 
+  /** Gasta (FEFO) y lo guarda en el historial, todo en una petición; 1 Deshacer. */
   async consume(rows: ParsedRow[]) {
-    const undo: Undo[] = [];
+    const left = new Map<number, number>(); // lo que queda de cada lote tras las filas anteriores
+    const lots: { item_id: number; quantity: number }[] = [];
     const done: string[] = [];
     let skipped = 0;
     for (const row of rows) {
       const r = resolve(row);
       const a = consumeAmount(row, r);
-      if (!a) {
+      const taken = a ? fefo(r.lots, a.qty, (l) => left.get(l.id) ?? l.quantity) : [];
+      if (!a || !taken.length) {
         skipped++;
         continue;
       }
-      const taken = await inventory.spend(r.lots, a.qty);
-      if (!taken.length) {
-        skipped++;
-        continue;
+      for (const [lot, t] of taken) {
+        left.set(lot.id, +((left.get(lot.id) ?? lot.quantity) - t).toFixed(3));
+        lots.push({ item_id: lot.id, quantity: t });
       }
-      undo.push(() => Promise.all(taken.map(([lot, t]) => api.adjustItem(lot.id, t))));
       done.push(
         a.qty >= a.stock
           ? `${r.name} (agotado)`
           : `${r.name} −${formatQty(a.qty)} ${unitLabel(r.unit)}`,
       );
     }
+    const undo: Undo[] = [];
+    if (lots.length) {
+      try {
+        const out = await api.consume(lots);
+        out.items.forEach((i) => inventory.replace(i));
+        const ids = out.entries.map((e) => e.id);
+        undo.push(() => api.undoConsume(ids));
+      } catch (e) {
+        toast.show(`No se pudo gastar: ${(e as Error).message}`);
+        return;
+      }
+    }
     const msg =
       (done.length ? `Gastado: ${done.join(', ')}` : 'No se ha gastado nada') +
       (skipped ? ` · ${skipped} sin existencias en casa` : '');
     await this.finish(undo, msg);
+  }
+
+  /** «Ya no necesito…»: quita esas entradas de la lista de la compra; 1 Deshacer. */
+  async remove(rows: ParsedRow[]) {
+    const undo: Undo[] = [];
+    const done = new Set<number>();
+    let missing = 0;
+    for (const row of rows) {
+      const e = resolve(row).entry;
+      if (!e || done.has(e.id)) {
+        missing += e ? 0 : 1;
+        continue;
+      }
+      try {
+        await api.deleteShopping(e.id);
+        done.add(e.id);
+        undo.push(() =>
+          api.addShopping({ name: e.name, item_id: e.item_id, quantity: e.quantity }),
+        );
+      } catch {
+        missing++;
+      }
+    }
+    await this.finish(
+      undo,
+      `${plural(done.size, 'quitado', 'quitados')} de la lista` +
+        (missing ? ` · ${missing} no estaba${missing > 1 ? 'n' : ''}` : ''),
+    );
   }
 
   async toShopping(rows: ParsedRow[]) {

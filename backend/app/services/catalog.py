@@ -64,6 +64,7 @@ def remember(db: Session, item: Item) -> Product:
         db.add(product)
     if product.key == key_of(item.name):  # por alias no se renombra el producto
         product.name = item.name
+    product.builtin = False  # ya es "tuyo": no se quita con los predeterminados
     product.quantity = item.full_quantity or item.quantity
     product.unit = item.unit
     product.location = item.location

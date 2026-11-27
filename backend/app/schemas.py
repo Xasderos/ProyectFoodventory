@@ -193,7 +193,59 @@ class ProductRead(ProductBase):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    builtin: bool = False  # del catálogo predeterminado y sin tocar (se puede quitar en bloque)
     updated_at: datetime
+
+
+class DefaultsLoaded(BaseModel):
+    ids: list[int]  # productos añadidos (para deshacer)
+
+
+class DefaultsRemove(BaseModel):
+    """Quitar predeterminados sin tocar: los de `ids` (deshacer una carga) o todos si se omite."""
+
+    ids: list[int] | None = None
+
+
+class DefaultsRemoved(BaseModel):
+    removed: int
+
+
+# ---- Historial de consumo ----
+
+
+class ConsumeLot(BaseModel):
+    item_id: int
+    quantity: float = Field(gt=0)
+
+
+class ConsumeIn(BaseModel):
+    """Gastar de varios lotes a la vez (el reparto FEFO lo hace el cliente) y guardarlo."""
+
+    lots: list[ConsumeLot] = Field(min_length=1, max_length=200)
+    source: Literal["voice"] = "voice"
+
+
+class ConsumptionRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    item_id: int | None
+    name: str
+    quantity: float
+    unit: Unit
+    source: str
+    consumed_on: date
+    created_at: datetime
+
+
+class ConsumeOut(BaseModel):
+    items: list[ItemRead]
+    entries: list[ConsumptionRead]
+
+
+class ConsumeUndo(BaseModel):
+    ids: list[int] = Field(min_length=1, max_length=200)
 
 
 # ---- Tickets ----

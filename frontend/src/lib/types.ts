@@ -73,7 +73,25 @@ export interface ProductInput {
 
 export interface Product extends ProductInput {
   id: number;
+  builtin: boolean; // del catálogo predeterminado y sin tocar (se puede quitar en bloque)
   updated_at: string;
+}
+
+/** Registro del historial de consumo (lo gastado de un lote). */
+export interface Consumption {
+  id: number;
+  item_id: number | null;
+  name: string;
+  quantity: number;
+  unit: Unit;
+  source: string; // 'voice'
+  consumed_on: string; // ISO
+  created_at: string;
+}
+
+export interface ConsumeOut {
+  items: Item[];
+  entries: Consumption[];
 }
 
 /** Línea interpretada de un ticket (OCR); el usuario la revisa antes de añadir. */

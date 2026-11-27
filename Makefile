@@ -12,7 +12,7 @@ setup:           ## Instala dependencias (venv + npm)
 	cd frontend && npm install
 
 dev-api:         ## Backend con recarga en :8000
-	$(BE) $(PY)/alembic upgrade head && $(PY)/uvicorn app.main:app --reload --port 8000
+	$(BE) $(PY)/alembic upgrade head && $(PY)/python -m app.seed && $(PY)/uvicorn app.main:app --reload --port 8000
 
 dev-web:         ## Frontend con recarga en :5173 (proxy /api -> :8000)
 	cd frontend && npm run dev

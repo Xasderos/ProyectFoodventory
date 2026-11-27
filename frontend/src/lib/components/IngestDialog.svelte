@@ -5,13 +5,14 @@
     «2 l de leche, pan y 6 huevos»). El texto manda: la vista previa se recalcula al editarlo.
   - Ticket (openTicket): foto → OCR en el servidor → filas editables (incluir, nombre, cantidad).
   Destino: inventario (lo que esté en la lista de la compra se tacha) o lista de la compra.
-  Voz al inventario: «Añadir» o «Gastar» (FEFO; sin cantidad = todo). Se elige solo por el verbo
-  del dictado («me he comido…», «quita…») salvo que se toque el selector.
+  Voz: «Añadir», «Gastar» (FEFO; sin cantidad = todo; se guarda en el historial de consumo) o
+  «Quitar» de la lista («ya no necesito…»; el chip solo se ve en la vista Compra o si se dicta).
+  Se elige solo por el verbo del dictado («me he comido…», «ya no necesito…») salvo que se toque.
 -->
 <script lang="ts">
   import { consumeAmount, ingest, resolve } from '../ingest.svelte';
   import { formatQty, unitLabel, UNITS } from '../labels';
-  import { intentOf, matchExact, parseSpoken, type ParsedRow } from '../parse';
+  import { intentOf, matchExact, parseSpoken, type Intent, type ParsedRow } from '../parse';
   import { catalog } from '../catalog.svelte';
   import { ui } from '../ui.svelte';
   import type { Location, Unit } from '../types';
@@ -54,12 +55,25 @@
   let reading = $state(false);
   let error = $state<string | null>(null);
   let busy = $state(false);
-  let picked = $state<'add' | 'consume' | null>(null); // elegido a mano: gana al verbo dictado
+  let picked = $state<Intent | null>(null); // elegido a mano: gana al verbo dictado
 
-  const action = $derived(
-    mode === 'voice' && target === 'inventory' ? (picked ?? intentOf(text) ?? 'add') : 'add',
+  const action = $derived<Intent>(
+    mode === 'voice' ? (picked ?? intentOf(text, target) ?? 'add') : 'add',
   );
   const consuming = $derived(action === 'consume');
+  const removing = $derived(action === 'remove');
+  const ACTIONS = $derived(
+    [
+      { value: 'add' as const, label: '➕ Añadir' },
+      { value: 'consume' as const, label: '➖ Gastar' },
+      { value: 'remove' as const, label: '✕ Quitar' },
+    ].filter((a) => a.value !== 'remove' || target === 'shopping' || removing),
+  );
+  const PLACEHOLDER: Record<Intent, string> = {
+    add: '«2 litros de leche, 6 huevos y pan»',
+    consume: '«Me he comido 2 yogures y se acabó la leche»',
+    remove: '«Ya no necesito pan ni huevos»',
+  };
 
   const rows = $derived<Row[]>(
     mode === 'voice'
@@ -67,12 +81,18 @@
       : ticketRows,
   );
   const chosen = $derived(
-    rows.filter((r) => r.on && r.name.trim() && (!consuming || consumeAmount(r))),
+    rows.filter(
+      (r) =>
+        r.on &&
+        r.name.trim() &&
+        (!consuming || consumeAmount(r)) &&
+        (!removing || resolve(r).entry),
+    ),
   );
   // Ubicación solo hace falta para productos que no están ni en el catálogo ni en casa.
   const needsLocation = $derived(
     target === 'inventory' &&
-      !consuming &&
+      action === 'add' &&
       chosen.some((r) => !resolve(r).product && !resolve(r).lots.length),
   );
 
@@ -176,6 +196,7 @@
       source,
     }));
     if (consuming) await ingest.consume(list);
+    else if (removing) await ingest.remove(list);
     else if (target === 'inventory') {
       if (needsLocation) ui.rememberLocation(location);
       await ingest.toInventory(list, location);
@@ -211,34 +232,26 @@
       <h2 id="ingest-title">
         {mode === 'voice' ? '🎤 Dictar' : '🧾 Ticket'}
         <small
-          >{consuming ? '← gastar del' : '→'}
-          {target === 'inventory' ? 'inventario' : 'lista de la compra'}</small
+          >{#if consuming}← gastar del inventario{:else if removing}✕ quitar de la lista{:else}→
+            {target === 'inventory' ? 'inventario' : 'lista de la compra'}{/if}</small
         >
       </h2>
       <button type="button" class="icon" aria-label="Cerrar" onclick={close}>✕</button>
     </header>
 
     {#if mode === 'voice'}
-      {#if target === 'inventory'}
-        <div class="seg" role="radiogroup" aria-label="Acción">
+      <div class="seg" role="radiogroup" aria-label="Acción">
+        {#each ACTIONS as a (a.value)}
           <button
             type="button"
             role="radio"
-            aria-checked={!consuming}
+            aria-checked={action === a.value}
             class="chip"
-            class:active={!consuming}
-            onclick={() => (picked = 'add')}>➕ Añadir</button
+            class:active={action === a.value}
+            onclick={() => (picked = a.value)}>{a.label}</button
           >
-          <button
-            type="button"
-            role="radio"
-            aria-checked={consuming}
-            class="chip"
-            class:active={consuming}
-            onclick={() => (picked = 'consume')}>➖ Gastar</button
-          >
-        </div>
-      {/if}
+        {/each}
+      </div>
       <div class="voice">
         {#if canListen}
           <button
@@ -254,9 +267,7 @@
           bind:this={textArea}
           bind:value={text}
           rows="2"
-          placeholder={consuming
-            ? '«Me he comido 2 yogures y se acabó la leche»'
-            : '«2 litros de leche, 6 huevos y pan»'}
+          placeholder={PLACEHOLDER[action]}
           aria-label="Productos dictados"
         ></textarea>
       </div>
@@ -314,6 +325,9 @@
               >
                 {#each UNIT_OPTIONS as u (u.value)}<option value={u.value}>{u.label}</option>{/each}
               </select>
+            {:else if removing}
+              <span class="name" class:off={!r.entry}>{r.entry?.name ?? r.name}</span>
+              {#if !r.entry}<small class="muted">no está en la lista</small>{/if}
             {:else if consuming}
               {@const a = consumeAmount(row, r)}
               <span class="name" class:off={!a}>{r.name}</span>
@@ -358,6 +372,7 @@
       <button type="button" class="ghost" onclick={close}>Cancelar</button>
       <button class="primary" disabled={!chosen.length || busy}>
         {#if consuming}{busy ? 'Gastando…' : `Gastar ${chosen.length || ''}`}
+        {:else if removing}{busy ? 'Quitando…' : `Quitar ${chosen.length || ''}`}
         {:else}{busy ? 'Añadiendo…' : `Añadir ${chosen.length || ''}`}{/if}
       </button>
     </footer>

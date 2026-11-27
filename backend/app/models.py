@@ -103,6 +103,34 @@ class Product(Base):
     # Otros nombres del mismo producto (p. ej. cómo sale en el ticket). Se tratan igual que el
     # nombre: al dar de alta/comprar con un alias se usa el producto (services/catalog.find).
     aliases: Mapped[list[str]] = mapped_column(JSON, default=list)
+    # True = viene del catálogo predeterminado (app/data/catalog_es.txt) y no se ha tocado: se puede
+    # quitar en bloque. Pasa a False al editarlo o al darlo de alta en el inventario.
+    builtin: Mapped[bool] = mapped_column(Boolean, default=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_now, onupdate=_now
     )
+
+
+class Consumption(Base):
+    """Historial de consumo: lo gastado de cada lote (de momento, al gastar por voz). Base del
+    futuro «historial de consumo». El nombre y la unidad se copian: el lote puede borrarse."""
+
+    __tablename__ = "consumption"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    item_id: Mapped[int | None] = mapped_column(ForeignKey("items.id", ondelete="SET NULL"))
+    name: Mapped[str] = mapped_column(String(120), index=True)
+    quantity: Mapped[float] = mapped_column(Float)
+    unit: Mapped[Unit] = mapped_column(Enum(Unit, native_enum=False, length=10))
+    source: Mapped[str] = mapped_column(String(20), default="voice")  # voice | (futuro) button…
+    consumed_on: Mapped[date] = mapped_column(Date, default=today, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class Meta(Base):
+    """Clave/valor interno (p. ej. si ya se sembró el catálogo predeterminado)."""
+
+    __tablename__ = "app_meta"
+
+    key: Mapped[str] = mapped_column(String(60), primary_key=True)
+    value: Mapped[str] = mapped_column(String(200))

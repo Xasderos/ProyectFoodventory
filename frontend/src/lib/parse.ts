@@ -117,20 +117,34 @@ const CONSUME_VERBS = new Set(
   ).split(' '),
 );
 const ADD_VERBS = new Set(
-  'anade anadir anademe apunta apuntar pon poner compra comprar comprado mete meter'.split(' '),
+  'anade anadir anademe apunta apuntar pon poner compra comprar comprado mete meter falta faltan'.split(
+    ' ',
+  ),
 );
+// Quitar de la lista de la compra: «ya no necesito…», «no hace falta…», «sobra…», «borra…».
+const REMOVE_VERBS = new Set('borra borrar borrad olvida olvidate olvidad sobra sobran'.split(' '));
+// Tras «no»: «no necesito», «no hace falta», «no compres»…
+const NEED = new Set(
+  'necesito necesitamos necesitas hace hacen quiero queremos compres compreis compramos comprar'.split(
+    ' ',
+  ),
+);
+// En la vista Compra, «quita…» se refiere a la lista (en el inventario es gastar).
+const LIST_REMOVE = new Set('quita quitar quite quitamos quitad saca sacar'.split(' '));
 // Auxiliares y pronombres que preceden al verbo («me he», «se ha», «ya hemos»).
 const AUX = new Set('me nos se te ya he hemos ha han has hay'.split(' '));
 const FILLERS = new Set([
   ...ADD_VERBS,
   ...CONSUME_VERBS,
+  ...REMOVE_VERBS,
+  ...NEED,
   ...AUX,
   ...(
     'necesito necesitamos quiero queremos tengo tenemos tambien y e de del el la los las unos ' +
-    'unas algo poco mas todo toda todos todas'
+    'unas algo poco mas todo toda todos todas no ni nada falta queda quedan'
   ).split(' '),
 ]);
-const SEPARATORS = new Set([',', ';', '.', 'y', 'e', 'mas', 'tambien']);
+const SEPARATORS = new Set([',', ';', '.', 'y', 'e', 'ni', 'mas', 'tambien']);
 
 const isDigits = (t: string) => /^\d+(?:[.,]\d+)?$/.test(t);
 const toNum = (t: string) => parseFloat(t.replace(',', '.'));
@@ -174,12 +188,25 @@ function halfAfter(tokens: string[], i: number): boolean {
   return tokens[i] === 'y' && ['medio', 'media'].includes(norm(tokens[i + 1] ?? ''));
 }
 
+export type Intent = 'add' | 'consume' | 'remove';
+
 /** Intención del dictado por su primer verbo: «gasta…», «me he comido…» → consume; «añade…»,
- * «he comprado…» → add; null si no empieza por un verbo conocido. */
-export function intentOf(text: string): 'add' | 'consume' | null {
-  for (const t of tokenize(text)) {
-    const n = norm(t);
+ * «he comprado…» → add; «ya no necesito…», «no hace falta…», «borra…» → remove (quitar de la
+ * lista de la compra; en la vista Compra también «quita…»). null si no empieza por un verbo conocido. */
+export function intentOf(
+  text: string,
+  where: 'inventory' | 'shopping' = 'inventory',
+): Intent | null {
+  const tokens = tokenize(text).map(norm);
+  for (let i = 0; i < tokens.length; i++) {
+    const n = tokens[i];
     if (AUX.has(n)) continue;
+    if (n === 'no') {
+      let j = i + 1;
+      while (AUX.has(tokens[j] ?? '')) j++;
+      return NEED.has(tokens[j] ?? '') ? 'remove' : null;
+    }
+    if (REMOVE_VERBS.has(n) || (where === 'shopping' && LIST_REMOVE.has(n))) return 'remove';
     if (CONSUME_VERBS.has(n)) return 'consume';
     if (ADD_VERBS.has(n)) return 'add';
     return null;
@@ -189,7 +216,10 @@ export function intentOf(text: string): 'add' | 'consume' | null {
 
 /** Texto dictado → productos. Separa por comas, «y», «más»… sin romper «treinta y dos». */
 export function parseSpoken(text: string): ParsedRow[] {
-  const tokens = tokenize(text);
+  // «… de la lista (de la compra)», «a la compra»: no es parte del nombre
+  const tokens = tokenize(
+    text.replace(/\b(?:de|a|en)\s+(?:la\s+)?(?:lista|compra)(?:\s+de\s+la\s+compra)?\b/gi, ' '),
+  );
   // 1) números a cifras (#n) para que la «y» de «treinta y dos» o «kilo y medio» no corte
   const merged: string[] = [];
   for (let i = 0; i < tokens.length;) {

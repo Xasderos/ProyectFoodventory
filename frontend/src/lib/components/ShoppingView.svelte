@@ -3,7 +3,8 @@
   - Arriba: campo para añadir (autocompleta con el inventario; si coincide, queda vinculado).
   - Deslizar ← = comprado (si está vinculado suma la cantidad al inventario) · → = quitar. Con Deshacer.
   - Los productos con "queda poco" aparecen solos (los añade el backend).
-  - 🎤 dictar varios productos · 🧾 ticket (lo comprado entra al inventario y se tacha) ·
+  - 🎤 dictar: añadir varios productos, gastar («me he comido…») o quitar («ya no necesito…») ·
+    🧾 ticket (lo comprado entra al inventario y se tacha) ·
     «Comprar todo» al volver del súper (un solo Deshacer).
 -->
 <script lang="ts">
@@ -63,8 +64,8 @@
     <button
       type="button"
       class="ghost mic"
-      aria-label="Añadir por voz"
-      title="Añadir por voz"
+      aria-label="Dictar: añadir, gastar o quitar"
+      title="Dictar: añadir, gastar («me he comido…») o quitar («ya no necesito…»)"
       onclick={() => ingestDialog.openVoice('shopping')}>🎤</button
     >
     <button class="primary" disabled={busy || !name.trim()} aria-label="Añadir">+</button>
