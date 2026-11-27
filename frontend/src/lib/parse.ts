@@ -7,6 +7,7 @@ export interface ParsedRow {
   name: string;
   quantity: number | null; // null = no se dijo (se usará la del catálogo o 1)
   unit: Unit | null;
+  source?: string; // nombre tal como salía en el ticket (para aprenderlo como alias)
 }
 
 const NUMBERS: Record<string, number> = {
@@ -241,17 +242,25 @@ function variants(s: string): string[] {
   return out;
 }
 
-/** Elemento con ese nombre (sin mayúsculas/tildes, tolera singular/plural). */
-export function matchExact<T extends { name: string }>(
+/** Nombre y alias (productos del catálogo). */
+const namesOf = (x: { name: string; aliases?: string[] }) => [x.name, ...(x.aliases ?? [])];
+
+/** Elemento con ese nombre o alias (sin mayúsculas/tildes, tolera singular/plural). Primero por
+ * nombre: un alias nunca gana a otro producto que se llame así. */
+export function matchExact<T extends { name: string; aliases?: string[] }>(
   name: string,
   list: Iterable<T>,
 ): T | undefined {
   const vs = new Set(variants(name));
-  for (const x of list) if (vs.has(norm(x.name.trim()))) return x;
+  const all = [...list];
+  return (
+    all.find((x) => vs.has(norm(x.name.trim()))) ??
+    all.find((x) => x.aliases?.some((a) => vs.has(norm(a.trim()))))
+  );
 }
 
 /** Para tickets («LECHE ENTERA SEMI» → «Leche entera»): exacto o, si no, el producto del catálogo
- * con más palabras cuyas palabras aparecen todas en la línea. */
+ * con el nombre/alias más largo cuyas palabras aparecen todas en la línea. */
 export function matchFuzzy(name: string, products: Product[]): Product | undefined {
   const exact = matchExact(name, products);
   if (exact) return exact;
@@ -263,15 +272,16 @@ export function matchFuzzy(name: string, products: Product[]): Product | undefin
   );
   let best: Product | undefined;
   let bestLen = 0;
-  for (const p of products) {
-    const pw = norm(p.name)
-      .split(/[^a-z0-9ñ]+/)
-      .filter((w) => w.length >= 3);
-    if (pw.length && pw.every((w) => words.has(w)) && pw.join(' ').length > bestLen) {
-      best = p;
-      bestLen = pw.join(' ').length;
+  for (const p of products)
+    for (const n of namesOf(p)) {
+      const pw = norm(n)
+        .split(/[^a-z0-9ñ]+/)
+        .filter((w) => w.length >= 3);
+      if (pw.length && pw.every((w) => words.has(w)) && pw.join(' ').length > bestLen) {
+        best = p;
+        bestLen = pw.join(' ').length;
+      }
     }
-  }
   return best;
 }
 

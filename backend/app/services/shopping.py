@@ -22,7 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import today
-from app.models import Item, ShoppingItem, Unit
+from app.models import Item, Product, ShoppingItem, Unit
 from app.services import catalog
 
 # Cantidad mínima sugerida por unidad (coincide con el paso +/- del frontend, labels.ts STEP).
@@ -148,10 +148,15 @@ def expire_lots(db: Session) -> int:
 def purchase(
     db: Session, entry: ShoppingItem, qty: float | None
 ) -> tuple[Item | None, float, bool]:
-    """Marca una entrada como comprada: la borra y, si está vinculada, añade `qty` (o la cantidad
-    de la entrada) al inventario vía restock. Devuelve (lote, añadido, lote_nuevo)."""
+    """Marca una entrada como comprada: la borra y, si está vinculada (o su nombre coincide con un
+    producto en casa), añade `qty` (o la cantidad de la entrada) vía restock. Sin lotes pero en el
+    catálogo (por nombre o alias) → lote nuevo con sus datos. Texto libre: solo se borra.
+    Devuelve (lote, añadido, lote_nuevo)."""
+    item = db.get(Item, entry.item_id) if entry.item_id else find_item_by_name(db, entry.name)
+    product = None if item else catalog.find(db, entry.name)
     qty = qty if qty is not None else entry.quantity
-    item = db.get(Item, entry.item_id) if entry.item_id else None
+    if qty is None and product:
+        qty = product.quantity
     db.delete(entry)
     db.flush()
     if item and qty:
@@ -159,7 +164,29 @@ def purchase(
         return item, qty, created
     if item:
         sync_item(db, item)
+    elif product and qty:  # sin lotes en casa pero en el catálogo: lote nuevo con sus datos
+        return from_catalog(db, product, qty), qty, True
     return item, 0.0, False
+
+
+def from_catalog(db: Session, product: Product, qty: float) -> Item:
+    """Lote nuevo (comprado hoy) de un producto del catálogo que no está en casa."""
+    lot = Item(
+        name=product.name,
+        quantity=round(qty, 3),
+        full_quantity=round(qty, 3),
+        unit=product.unit,
+        location=product.location,
+        category=product.category,
+        low_alert=product.low_alert,
+        expiry_date=today() + timedelta(days=product.expiry_days)
+        if product.expiry_days is not None
+        else None,
+        added_on=today(),
+    )
+    db.add(lot)
+    sync_item(db, lot)
+    return lot
 
 
 def restock(db: Session, item: Item, qty: float) -> tuple[Item, bool]:
@@ -194,6 +221,19 @@ def restock(db: Session, item: Item, qty: float) -> tuple[Item, bool]:
         item.expiry_date = expiry
     sync_item(db, item)
     return item, False
+
+
+def unlinked_entry(db: Session, name: str) -> ShoppingItem | None:
+    """Entrada sin vincular con ese nombre (sin mayúsculas): evita duplicar texto libre."""
+    key = catalog.key_of(name)
+    return next(
+        (
+            e
+            for e in db.scalars(select(ShoppingItem).where(ShoppingItem.item_id.is_(None)))
+            if catalog.key_of(e.name) == key
+        ),
+        None,
+    )
 
 
 def find_item_by_name(db: Session, name: str) -> Item | None:

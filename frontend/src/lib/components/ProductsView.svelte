@@ -13,6 +13,7 @@
     LOCATIONS,
     LOW_ALERTS,
     norm,
+    plural,
     shelfLifeLabel,
     unitLabel,
   } from '../labels';
@@ -27,7 +28,7 @@
   const visible = $derived.by(() => {
     const q = norm(query.trim());
     return q
-      ? catalog.products.filter((p) => norm(`${p.name} ${p.category ?? ''}`).includes(q))
+      ? catalog.products.filter((p) => norm(`${p.name} ${p.aliases.join(' ')} ${p.category ?? ''}`).includes(q))
       : catalog.products;
   });
 
@@ -96,6 +97,9 @@
               {#if p.category}<span>{p.category}</span>{/if}
               {#if p.expiry_days !== null}<span>⏳ {shelfLifeLabel(p.expiry_days)}</span>{/if}
               {#if alertLabel(p)}<span>🔔 {alertLabel(p)}</span>{/if}
+              {#if p.aliases.length}<span title={p.aliases.join(' · ')}
+                  >🏷️ {plural(p.aliases.length, 'alias', 'alias')}</span
+                >{/if}
             </span>
           </button>
           <button

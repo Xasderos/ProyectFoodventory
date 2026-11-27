@@ -3,7 +3,7 @@
 import enum
 from datetime import UTC, date, datetime
 
-from sqlalchemy import Boolean, Date, DateTime, Enum, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Boolean, Date, DateTime, Enum, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.config import today
@@ -100,6 +100,9 @@ class Product(Base):
     low_alert: Mapped[int | None] = mapped_column(Integer)  # defecto 0 en schemas
     # Vida útil: días desde el alta hasta la caducidad. None = sin fecha.
     expiry_days: Mapped[int | None] = mapped_column(Integer)
+    # Otros nombres del mismo producto (p. ej. cómo sale en el ticket). Se tratan igual que el
+    # nombre: al dar de alta/comprar con un alias se usa el producto (services/catalog.find).
+    aliases: Mapped[list[str]] = mapped_column(JSON, default=list)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_now, onupdate=_now
     )

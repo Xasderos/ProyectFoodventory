@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.models import Product
-from app.schemas import ProductCreate, ProductRead, ProductUpdate
+from app.schemas import ProductCreate, ProductRead, ProductUpdate, clean_aliases
 from app.services import catalog
 
 router = APIRouter(prefix="/api/products", tags=["products"])
@@ -22,9 +22,10 @@ def _get_or_404(db: Session, product_id: int) -> Product:
     return product
 
 
-def _check_unique(db: Session, name: str, exclude_id: int | None = None) -> None:
-    other = catalog.find(db, name)
-    if other is not None and other.id != exclude_id:
+def _check_unique(db: Session, names: list[str], exclude_id: int | None = None) -> None:
+    """Nombre y alias no pueden estar ya usados por otro producto (como nombre o alias)."""
+    other = catalog.conflict(db, names, exclude_id)
+    if other is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Ya existe «{other.name}» en el catálogo")
 
 
@@ -35,7 +36,7 @@ def list_products(db: DB):
 
 @router.post("", response_model=ProductRead, status_code=status.HTTP_201_CREATED)
 def create_product(data: ProductCreate, db: DB):
-    _check_unique(db, data.name)
+    _check_unique(db, [data.name, *data.aliases])
     product = Product(**data.model_dump(), key=catalog.key_of(data.name))
     db.add(product)
     db.commit()
@@ -47,9 +48,11 @@ def create_product(data: ProductCreate, db: DB):
 def update_product(product_id: int, data: ProductUpdate, db: DB):
     product = _get_or_404(db, product_id)
     changes = data.model_dump(exclude_unset=True)
+    name = changes.get("name", product.name)
+    changes["aliases"] = clean_aliases(changes.get("aliases", product.aliases), name)
+    _check_unique(db, [name, *changes["aliases"]], exclude_id=product.id)
     if "name" in changes:
-        _check_unique(db, changes["name"], exclude_id=product.id)
-        product.key = catalog.key_of(changes["name"])
+        product.key = catalog.key_of(name)
     for k, v in changes.items():
         setattr(product, k, v)
     db.commit()

@@ -86,16 +86,28 @@ class Inventory {
 
   /** Aviso «Caducado»: keep = «Sigue bueno» (recupera la cantidad, sin fecha) · si no, «Tirado». */
   async resolveExpired(item: Item, keep: boolean) {
+    const { id, expired_qty: qty, expiry_date: date } = item;
     try {
-      this.replace(await api.resolveExpired(item.id, keep));
+      this.replace(await api.resolveExpired(id, keep));
       this.checkPruned(item.name);
       shopping.load();
       toast.show(
         keep
-          ? `«${item.name}»: recuperado ${formatQty(item.expired_qty ?? 0)} ${unitLabel(item.unit)} (sin fecha)`
+          ? `«${item.name}»: recuperado ${formatQty(qty ?? 0)} ${unitLabel(item.unit)} (sin fecha)`
           : `«${item.name}» tirado`,
-        null,
-        3000,
+        qty && date
+          ? {
+              label: 'Deshacer',
+              run: async () => {
+                try {
+                  this.replace(await api.restoreExpired(id, qty, date));
+                } catch {
+                  await this.refresh(); // p. ej. ya borrado del histórico
+                }
+                shopping.load();
+              },
+            }
+          : null,
       );
     } catch (e) {
       toast.show(`No se pudo actualizar: ${(e as Error).message}`);

@@ -9,7 +9,14 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.models import Item, Location
-from app.schemas import ExpiredResolve, ItemCreate, ItemRead, ItemUpdate, QuantityAdjust
+from app.schemas import (
+    ExpiredResolve,
+    ExpiredRestore,
+    ItemCreate,
+    ItemRead,
+    ItemUpdate,
+    QuantityAdjust,
+)
 from app.services import catalog, shopping
 
 router = APIRouter(prefix="/api/items", tags=["items"])
@@ -48,6 +55,7 @@ def list_items(
 @router.post("", response_model=ItemRead, status_code=status.HTTP_201_CREATED)
 def create_item(data: ItemCreate, db: DB):
     item = Item(**data.model_dump(exclude={"full_quantity", "added_on"}))
+    item.name = catalog.canonical(db, item.name)  # un alias = el mismo producto
     if data.added_on:  # "Deshacer" un borrado conserva la fecha del lote
         item.added_on = data.added_on
     item.full_quantity = max(data.full_quantity or 0, data.quantity)
@@ -72,6 +80,8 @@ def update_item(item_id: int, data: ItemUpdate, db: DB):
     # Fijar la cantidad a mano = nuevo "stock completo" (referencia de los avisos en %).
     if "quantity" in changes and changes["quantity"] != item.quantity:
         item.full_quantity = changes["quantity"]
+    if "name" in changes:
+        changes["name"] = catalog.canonical(db, changes["name"])
     for k, v in changes.items():
         setattr(item, k, v)
     shopping.sync_item(db, item)
@@ -100,6 +110,17 @@ def resolve_expired(item_id: int, data: ExpiredResolve, db: DB):
         item.quantity, item.expiry_date = item.expired_qty, None
     item.expired_qty = None
     shopping.sync_item(db, item)
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+@router.post("/{item_id}/restore-expired", response_model=ItemRead)
+def restore_expired(item_id: int, data: ExpiredRestore, db: DB):
+    """«Deshacer» de resolve-expired: el lote vuelve a quedar agotado con el aviso «Caducado»."""
+    item = _get_or_404(db, item_id)
+    item.quantity, item.expiry_date, item.expired_qty = 0, data.expiry_date, data.expired_qty
+    shopping.sync_item(db, item)  # lo mantiene marcado solo si la fecha ya ha pasado
     db.commit()
     db.refresh(item)
     return item

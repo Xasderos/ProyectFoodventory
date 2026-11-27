@@ -62,6 +62,8 @@ export const api = {
   deleteItem: (id: number) => request<void>(`/items/${id}`, { method: 'DELETE' }),
   resolveExpired: (id: number, keep: boolean) =>
     request<Item>(`/items/${id}/resolve-expired`, json('POST', { keep })),
+  restoreExpired: (id: number, expired_qty: number, expiry_date: string) =>
+    request<Item>(`/items/${id}/restore-expired`, json('POST', { expired_qty, expiry_date })),
 
   // Lista de la compra
   listShopping: () => request<ShoppingEntry[]>('/shopping'),

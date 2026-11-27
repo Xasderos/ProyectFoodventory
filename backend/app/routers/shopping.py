@@ -16,6 +16,7 @@ from app.schemas import (
     ShoppingRead,
     ShoppingUpdate,
 )
+from app.services import catalog
 from app.services import shopping as svc
 
 router = APIRouter(prefix="/api/shopping", tags=["shopping"])
@@ -36,21 +37,28 @@ def list_entries(db: DB):
 
 @router.post("", response_model=ShoppingRead, status_code=status.HTTP_201_CREATED)
 def add_entry(data: ShoppingCreate, db: DB):
-    """Añade a la lista. Si se vincula a un producto (por item_id o por nombre igual) y ya tiene
-    entrada, se reutiliza esa (actualizando la cantidad si se envía) en vez de duplicar."""
-    item = db.get(Item, data.item_id) if data.item_id else svc.find_item_by_name(db, data.name)
+    """Añade a la lista. Si se vincula a un producto (por item_id o por nombre igual / alias) y ya
+    tiene entrada, se reutiliza esa (actualizando la cantidad si se envía) en vez de duplicar.
+    Sin lotes en casa: entrada sin vincular, con la cantidad habitual del catálogo si lo está."""
+    name = catalog.canonical(db, data.name)  # alias → nombre del producto
+    item = db.get(Item, data.item_id) if data.item_id else svc.find_item_by_name(db, name)
     if data.item_id and item is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Producto no encontrado")
 
     lots = svc.lots_of(db, item.name) if item else []
-    entry = svc.entry_for(db, lots) if item else None
+    entry = svc.entry_for(db, lots) if item else svc.unlinked_entry(db, name)
     if entry is None:
+        # Sin lotes en casa pero en el catálogo: cantidad habitual (al comprar se crea el lote).
+        product = None if item else catalog.find(db, name)
+        suggested = (
+            svc.suggested_quantity(lots)
+            if item
+            else (product.quantity or None if product else None)
+        )
         entry = ShoppingItem(
-            name=item.name if item else data.name,
+            name=item.name if item else name,
             item_id=item.id if item else None,
-            quantity=data.quantity
-            if data.quantity is not None
-            else (svc.suggested_quantity(lots) if item else None),
+            quantity=data.quantity if data.quantity is not None else suggested,
         )
         db.add(entry)
     elif data.quantity is not None:

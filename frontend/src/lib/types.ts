@@ -68,6 +68,7 @@ export interface ProductInput {
   category: string | null;
   low_alert: LowAlert | null;
   expiry_days: number | null; // vida útil en días desde el alta; null = sin fecha
+  aliases: string[]; // otros nombres del mismo producto (ticket…): cuentan como el nombre
 }
 
 export interface Product extends ProductInput {

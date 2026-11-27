@@ -70,3 +70,18 @@ def test_today_is_not_expired(client):
     _item(client, quantity=2, expiry_date=date.today().isoformat())
     [lot] = _lots(client)
     assert lot["quantity"] == 2 and lot["expired_qty"] is None
+
+
+def test_undo_resolve_expired_restores_warning(client):
+    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    item = _item(client, quantity=2, expiry_date=yesterday)
+    client.get("/api/items")
+    for keep in (True, False):
+        client.post(f"/api/items/{item['id']}/resolve-expired", json={"keep": keep})
+        r = client.post(
+            f"/api/items/{item['id']}/restore-expired",
+            json={"expired_qty": 2, "expiry_date": yesterday},
+        ).json()
+        assert r["quantity"] == 0 and r["expired_qty"] == 2 and r["expiry_date"] == yesterday
+        [entry] = client.get("/api/shopping").json()
+        assert entry["item_id"] == item["id"]

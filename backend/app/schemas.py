@@ -67,6 +67,13 @@ class ExpiredResolve(BaseModel):
     keep: bool = False
 
 
+class ExpiredRestore(BaseModel):
+    """«Deshacer» de «Tirado»/«Sigue bueno»: vuelve a dejar el lote agotado con su aviso."""
+
+    expired_qty: float = Field(gt=0)
+    expiry_date: date
+
+
 class QuantityAdjust(BaseModel):
     """Ajuste relativo (+1 / -1 ...) para los botones rápidos. La cantidad nunca baja de 0."""
 
@@ -138,6 +145,24 @@ class ProductBase(_Normalize):
     category: str | None = Field(default=None, max_length=60)
     low_alert: LowAlert | None = 0
     expiry_days: int | None = Field(default=None, ge=0, le=3650)
+    aliases: list[str] = Field(default_factory=list, max_length=30)
+
+    @model_validator(mode="after")
+    def _clean_aliases(self):
+        self.aliases = clean_aliases(self.aliases, self.name)
+        return self
+
+
+def clean_aliases(aliases: list[str] | None, name: str | None = None) -> list[str]:
+    """Sin vacíos, sin repetidos (sin mayúsculas) y sin el propio nombre."""
+    seen = {name.strip().casefold()} if name else set()
+    out = []
+    for a in aliases or []:
+        a = " ".join(a.split())[:120]
+        if a and a.casefold() not in seen:
+            seen.add(a.casefold())
+            out.append(a)
+    return out
 
 
 class ProductCreate(ProductBase):
@@ -152,10 +177,13 @@ class ProductUpdate(_Normalize):
     category: str | None = Field(default=None, max_length=60)
     low_alert: LowAlert | None = None
     expiry_days: int | None = Field(default=None, ge=0, le=3650)
+    aliases: list[str] | None = Field(default=None, max_length=30)
 
     @model_validator(mode="after")
     def _required_not_null(self):
-        for f in ("name", "quantity", "unit", "location"):
+        if self.aliases is not None:
+            self.aliases = clean_aliases(self.aliases, self.name)
+        for f in ("name", "quantity", "unit", "location", "aliases"):
             if f in self.model_fields_set and getattr(self, f) is None:
                 raise ValueError(f"'{f}' no puede ser null")
         return self

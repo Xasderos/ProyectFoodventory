@@ -9,8 +9,13 @@ class Catalog {
   products = $state<Product[]>([]);
   loaded = $state(false);
 
-  /** clave (nombre sin mayúsculas) → producto. */
-  byKey = $derived(new Map(this.products.map((p) => [productKey(p.name), p])));
+  /** clave (nombre o alias sin mayúsculas) → producto. El nombre gana a un alias. */
+  byKey = $derived(
+    new Map([
+      ...this.products.flatMap((p) => p.aliases.map((a) => [productKey(a), p] as const)),
+      ...this.products.map((p) => [productKey(p.name), p] as const),
+    ]),
+  );
 
   find(name: string): Product | undefined {
     return name.trim() ? this.byKey.get(productKey(name)) : undefined;
@@ -29,6 +34,18 @@ class Catalog {
     const p = await api.createProduct(data);
     await this.load();
     return p;
+  }
+
+  /** Aprende otros nombres de un producto (p. ej. cómo sale en el ticket). Devuelve los alias
+   * anteriores si ha cambiado algo (para deshacer). */
+  async learnAliases(product: Product, names: string[]): Promise<string[] | null> {
+    const add = [...new Set(names.map((n) => n.trim()))].filter(
+      (n) => n && !this.byKey.has(productKey(n)),
+    );
+    if (!add.length) return null;
+    const prev = product.aliases;
+    await api.updateProduct(product.id, { aliases: [...prev, ...add] });
+    return prev;
   }
 
   async update(id: number, data: Partial<ProductInput>) {

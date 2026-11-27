@@ -3,7 +3,10 @@
 // - Al inventario: si el producto está en la compra vinculado → se marca comprado (como deslizar en
 //   la lista: lote nuevo o repone); si no → lote nuevo con los datos del catálogo. Una entrada de
 //   texto libre con ese nombre se quita de la lista (ya está comprado).
-// - A la compra: alta por nombre (el backend la vincula si existe el producto).
+// - A la compra: alta por nombre (el backend la vincula si existe el producto) con la cantidad
+//   dicha pasada a la unidad del producto (también si solo está en el catálogo).
+// - Tickets: si una línea acaba en un producto del catálogo con otro nombre (casada por palabras o
+//   renombrada a mano), ese nombre del ticket se guarda como alias → la próxima vez casa exacto.
 import { api } from './api';
 import { catalog } from './catalog.svelte';
 import { inventory } from './inventory.svelte';
@@ -52,7 +55,12 @@ export function resolve(row: ParsedRow): Resolved {
 
 /** Líneas del ticket → filas, con el nombre del catálogo si se parece («LECHE ENTERA SEMI»). */
 export function ticketRows(lines: ParsedRow[]): ParsedRow[] {
-  return lines.map((l) => ({ ...l, name: matchFuzzy(l.name, catalog.products)?.name ?? l.name }));
+  return lines.map((l) => ({
+    name: matchFuzzy(l.name, catalog.products)?.name ?? l.name,
+    quantity: l.quantity,
+    unit: l.unit,
+    source: l.name,
+  }));
 }
 
 type Undo = () => Promise<unknown>;
@@ -103,6 +111,7 @@ class Ingest {
         failed++;
       }
     }
+    await this.learn(rows, undo);
     await this.finish(undo, rows.length - failed, failed, 'al inventario', bought);
   }
 
@@ -116,7 +125,8 @@ class Ingest {
       try {
         const entry = await api.addShopping({
           name: r.name,
-          quantity: row.quantity !== null && r.lots.length ? r.quantity : undefined,
+          // Sin cantidad dicha: la decide el backend (lo que falta o la habitual del catálogo).
+          quantity: row.quantity !== null && (r.lots.length || r.product) ? r.quantity : undefined,
         });
         if (!prev) undo.push(() => api.deleteShopping(entry.id));
         else if (prev.quantity !== null) {
@@ -127,7 +137,26 @@ class Ingest {
         failed++;
       }
     }
+    await this.learn(rows, undo);
     await this.finish(undo, rows.length - failed, failed, 'a la compra');
+  }
+
+  /** Nombres del ticket que han acabado en otro producto del catálogo → alias de ese producto. */
+  private async learn(rows: ParsedRow[], undo: Undo[]) {
+    const byProduct = new Map<Product, string[]>();
+    for (const row of rows) {
+      const p = row.source ? matchExact(row.name, catalog.products) : undefined;
+      if (p && row.source && productKey(row.source) !== productKey(p.name))
+        byProduct.set(p, [...(byProduct.get(p) ?? []), row.source]);
+    }
+    for (const [p, names] of byProduct) {
+      try {
+        const prev = await catalog.learnAliases(p, names);
+        if (prev) undo.push(() => api.updateProduct(p.id, { aliases: prev }));
+      } catch {
+        /* conflicto con otro producto: no se aprende */
+      }
+    }
   }
 
   private async finish(undo: Undo[], ok: number, failed: number, where: string, bought = 0) {

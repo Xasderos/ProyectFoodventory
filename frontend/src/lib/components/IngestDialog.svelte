@@ -156,7 +156,12 @@
     if (!chosen.length || busy) return;
     busy = true;
     rec?.stop();
-    const list = chosen.map(({ name, quantity, unit }) => ({ name: name.trim(), quantity, unit }));
+    const list = chosen.map(({ name, quantity, unit, source }) => ({
+      name: name.trim(),
+      quantity,
+      unit,
+      source,
+    }));
     if (target === 'inventory') {
       if (needsLocation) ui.rememberLocation(location);
       await ingest.toInventory(list, location);

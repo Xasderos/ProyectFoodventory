@@ -4,6 +4,7 @@
   lista (sin confirmar: Deshacer). +/− (si está vinculado) = paso; mantener pulsado = ×10.
 -->
 <script lang="ts">
+  import { catalog } from '../catalog.svelte';
   import { inventory } from '../inventory.svelte';
   import { formatQty, LONG_PRESS_FACTOR, STEP, unitLabel } from '../labels';
   import { longPress } from '../longPress';
@@ -16,7 +17,10 @@
   const item = $derived(
     entry.item_id === null ? undefined : inventory.items.find((i) => i.id === entry.item_id),
   );
-  const step = $derived(item ? STEP[item.unit] : 1);
+  // Sin lotes en casa pero en el catálogo: al comprarla se crea el lote con sus datos.
+  const product = $derived(item ? undefined : catalog.find(entry.name));
+  const unit = $derived(item?.unit ?? product?.unit);
+  const step = $derived(unit ? STEP[unit] : 1);
   const big = $derived(step * LONG_PRESS_FACTOR);
   // Lo que hay en casa, sumando todos los lotes del producto.
   const have = $derived(item ? inventory.lotsOf(item).reduce((sum, l) => sum + l.quantity, 0) : 0);
@@ -70,25 +74,27 @@
       <span class="name">{entry.name}</span>
       {#if item}
         <span class="meta">Hay {formatQty(+have.toFixed(3))} {unitLabel(item.unit)}</span>
+      {:else if product}
+        <span class="meta">No hay en casa</span>
       {/if}
     </div>
 
-    {#if item && entry.quantity !== null}
+    {#if unit && entry.quantity !== null}
       <div class="qty" data-noswipe aria-label="Cantidad a comprar">
         <button
           class="round"
-          aria-label="Comprar {formatQty(step)} {unitLabel(item.unit)} menos"
+          aria-label="Comprar {formatQty(step)} {unitLabel(unit)} menos"
           title="Mantén pulsado para quitar {formatQty(big)}"
           disabled={entry.quantity <= step}
           use:longPress={() => change(-big)}
           onclick={() => change(-step)}>−</button
         >
         <span class="value"
-          ><strong>{formatQty(entry.quantity)}</strong> <small>{unitLabel(item.unit)}</small></span
+          ><strong>{formatQty(entry.quantity)}</strong> <small>{unitLabel(unit)}</small></span
         >
         <button
           class="round"
-          aria-label="Comprar {formatQty(step)} {unitLabel(item.unit)} más"
+          aria-label="Comprar {formatQty(step)} {unitLabel(unit)} más"
           title="Mantén pulsado para añadir {formatQty(big)}"
           use:longPress={() => change(big)}
           onclick={() => change(step)}>+</button

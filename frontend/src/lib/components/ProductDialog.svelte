@@ -6,7 +6,7 @@
   import { catalog } from '../catalog.svelte';
   import { dragScroll } from '../dragScroll';
   import { inventory } from '../inventory.svelte';
-  import { EXPIRY_PRESETS, LOW_ALERTS, UNITS } from '../labels';
+  import { EXPIRY_PRESETS, LOW_ALERTS, productKey, UNITS } from '../labels';
   import { toast } from '../toast.svelte';
   import type { Product, ProductInput } from '../types';
   import LocationPicker from './LocationPicker.svelte';
@@ -26,7 +26,25 @@
       category: null,
       low_alert: 0,
       expiry_days: null,
+      aliases: [],
     };
+  }
+
+  // ---- Alias (otros nombres: cómo sale en el ticket…) ----
+  let alias = $state('');
+
+  function addAlias() {
+    const a = alias.trim();
+    const keys = [form.name, ...form.aliases].map(productKey);
+    if (a && !keys.includes(productKey(a))) form.aliases = [...form.aliases, a];
+    alias = '';
+  }
+
+  function onAliasKey(e: KeyboardEvent) {
+    if (e.key === 'Enter') {
+      e.preventDefault(); // no envía el formulario: añade el alias
+      addAlias();
+    }
   }
 
   const isPreset = $derived(EXPIRY_PRESETS.some((p) => p.days === form.expiry_days));
@@ -46,8 +64,9 @@
     editing = product;
     if (product) {
       const { id: _i, updated_at: _u, ...data } = product;
-      form = { ...data };
+      form = { ...data, aliases: [...data.aliases] };
     } else form = blank();
+    alias = '';
     dialog.showModal();
     if (!product) requestAnimationFrame(() => nameInput.focus());
   }
@@ -59,6 +78,7 @@
   async function submit(e: SubmitEvent) {
     e.preventDefault();
     saving = true;
+    addAlias(); // lo escrito sin pulsar Intro también cuenta
     const days = form.expiry_days as number | null | undefined | '';
     const data: ProductInput = {
       ...form,
@@ -163,6 +183,37 @@
     </datalist>
 
     <fieldset>
+      <legend>Otros nombres <small>(como sale en el ticket…; cuentan como este producto)</small></legend>
+      {#if form.aliases.length}
+        <div class="aliases">
+          {#each form.aliases as a (a)}
+            <span class="chip active"
+              >{a}
+              <button
+                type="button"
+                class="x"
+                aria-label="Quitar alias {a}"
+                onclick={() => (form.aliases = form.aliases.filter((x) => x !== a))}>✕</button
+              ></span
+            >
+          {/each}
+        </div>
+      {/if}
+      <div class="alias-add">
+        <input
+          bind:value={alias}
+          onkeydown={onAliasKey}
+          maxlength="120"
+          placeholder="Ej. LECHE SEMI HACEND."
+          autocomplete="off"
+          enterkeyhint="enter"
+          aria-label="Nuevo alias"
+        />
+        <button type="button" class="ghost" disabled={!alias.trim()} onclick={addAlias}>Añadir</button>
+      </div>
+    </fieldset>
+
+    <fieldset>
       <legend>Avisar y añadir a la compra cuando quede</legend>
       <div class="hscroll chips" use:dragScroll>
         {#each LOW_ALERTS as a (a.value)}
@@ -205,5 +256,39 @@
   }
   .days input.custom {
     border-color: var(--accent);
+  }
+  legend small {
+    font-weight: 400;
+    color: var(--text-muted);
+  }
+  .aliases {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+    margin-bottom: var(--sp-2);
+  }
+  .aliases .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-1);
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    padding-right: 0;
+  }
+  .x {
+    min-width: 36px;
+    min-height: 36px;
+    background: none;
+    border: 0;
+    color: inherit;
+    padding: 0;
+  }
+  .alias-add {
+    display: flex;
+    gap: var(--sp-2);
+  }
+  .alias-add input {
+    flex: 1;
+    min-width: 0;
   }
 </style>
