@@ -11,3 +11,8 @@ backend/data/
 .env
 *.db
 *.db-*
+
+# Contexto de IA (no versionar)
+CLAUDE.md
+context.md
+.claude/

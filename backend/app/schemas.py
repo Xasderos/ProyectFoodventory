@@ -22,7 +22,7 @@ class ItemBase(_Normalize):
     name: str = Field(min_length=1, max_length=120)
     quantity: float = Field(default=1, ge=0)
     unit: Unit = Unit.unit
-    location: Location = Location.pantry
+    location: Location = Location.fridge
     category: str | None = Field(default=None, max_length=60)
     expiry_date: date | None = None
     min_quantity: float | None = Field(default=None, ge=0)
@@ -66,3 +66,40 @@ class ItemRead(ItemBase):
     id: int
     created_at: datetime
     updated_at: datetime
+
+
+# ---- Lista de la compra ----
+
+
+class ShoppingCreate(_Normalize):
+    """Alta por nombre (texto libre o coincide con un producto) o por item_id."""
+
+    name: str = Field(min_length=1, max_length=120)
+    item_id: int | None = None
+    quantity: float | None = Field(default=None, gt=0)
+
+
+class ShoppingUpdate(BaseModel):
+    quantity: float | None = Field(default=None, gt=0)
+
+
+class ShoppingRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    item_id: int | None
+    quantity: float | None
+    auto: bool
+    created_at: datetime
+
+
+class PurchaseIn(BaseModel):
+    """Cantidad realmente comprada; si se omite se usa la de la entrada."""
+
+    quantity: float | None = Field(default=None, ge=0)
+
+
+class PurchaseOut(BaseModel):
+    item: ItemRead | None  # producto actualizado (None si la entrada era texto libre)
+    added: float  # cantidad sumada al inventario (para poder deshacer)

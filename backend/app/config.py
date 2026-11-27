@@ -13,5 +13,16 @@ class Settings(BaseSettings):
     # Carpeta con el frontend compilado (Vite build). Si no existe, solo se sirve la API.
     static_dir: Path = Path(__file__).resolve().parent.parent / "static"
 
+    # --- Acceso (ver app/auth.py) ---
+    # Contraseña de acceso. Vacía/sin definir = app abierta (solo recomendable en desarrollo).
+    password: str | None = None
+    # Clave para firmar la cookie de sesión. Si no se define se deriva de la contraseña
+    # (cambiar la contraseña cierra todas las sesiones).
+    secret_key: str | None = None
+    # Días que dura la sesión en un dispositivo antes de volver a pedir contraseña.
+    session_days: int = 365
+    # Marcar la cookie como Secure (solo se envía por HTTPS). Activar si se sirve con TLS.
+    cookie_secure: bool = False
+
 
 settings = Settings()

@@ -4,18 +4,36 @@
   Solo el nombre es obligatorio: el resto tiene valores por defecto razonables.
 -->
 <script lang="ts">
+  import { dragScroll } from '../dragScroll';
   import { inventory } from '../inventory.svelte';
-  import { LOCATIONS, UNITS } from '../labels';
+  import { EXPIRY_PRESETS, expiryInfo, formatDate, isoInDays, LOCATIONS, UNITS } from '../labels';
+  import { shopping } from '../shopping.svelte';
   import { toast } from '../toast.svelte';
+  import { ui } from '../ui.svelte';
   import type { Item, ItemInput, Location } from '../types';
 
   let dialog: HTMLDialogElement;
   let nameInput: HTMLInputElement;
   let editing = $state<Item | null>(null);
-  let form = $state<ItemInput>(blank('pantry'));
+  let form = $state<ItemInput>(blank('fridge'));
   let saving = $state(false);
   let confirmDelete = $state(false);
   let more = $state(false); // campos secundarios plegados
+  // Caducidad: atajo elegido (días) para resaltarlo; null = ninguno / fecha manual.
+  let preset = $state<number | null>(null);
+  let manualDate = $state(false); // input de fecha visible (fecha exacta)
+
+  function pickPreset(days: number) {
+    if (preset === days) return clearExpiry(); // segundo toque = deseleccionar
+    preset = days;
+    form.expiry_date = isoInDays(days);
+  }
+  function clearExpiry() {
+    preset = null;
+    manualDate = false;
+    form.expiry_date = null;
+  }
+  const expiry = $derived(expiryInfo(form.expiry_date));
 
   function blank(location: Location): ItemInput {
     return {
@@ -31,7 +49,7 @@
   }
 
   /** API pública del componente (vía bind:this). */
-  export function open(item: Item | null, defaultLocation: Location = 'pantry') {
+  export function open(item: Item | null, defaultLocation: Location = ui.lastLocation) {
     editing = item;
     if (item) {
       const { id: _i, created_at: _c, updated_at: _u, ...data } = item;
@@ -40,6 +58,8 @@
       form = blank(defaultLocation);
     }
     confirmDelete = false;
+    preset = null;
+    manualDate = false;
     more = !!(item && (item.min_quantity !== null || item.notes));
     dialog.showModal();
     // En alta, foco directo al nombre para escribir sin tocar nada más.
@@ -65,13 +85,27 @@
     };
     try {
       if (editing) await inventory.update(editing.id, data);
-      else await inventory.create(data);
+      else {
+        await inventory.create(data);
+        ui.rememberLocation(data.location);
+      }
       toast.show(editing ? 'Cambios guardados' : `«${data.name.trim()}» añadido`, null, 2500);
       close();
     } catch (err) {
       toast.show(`No se pudo guardar: ${(err as Error).message}`);
     } finally {
       saving = false;
+    }
+  }
+
+  const inList = $derived(editing ? shopping.byItem.has(editing.id) : false);
+
+  async function addToShopping() {
+    if (!editing) return;
+    try {
+      await shopping.addItem(editing);
+    } catch (err) {
+      toast.show(`No se pudo añadir: ${(err as Error).message}`);
     }
   }
 
@@ -121,29 +155,65 @@
         {#each LOCATIONS as l (l.value)}
           <label class:active={form.location === l.value}>
             <input type="radio" name="location" value={l.value} bind:group={form.location} />
-            {l.icon} {l.label}
+            <span aria-hidden="true">{l.icon}</span> {l.label}
           </label>
         {/each}
       </div>
     </fieldset>
 
-    <div class="row">
-      <label class="grow">
-        Caducidad
-        <input type="date" bind:value={form.expiry_date} />
-      </label>
-      <label class="grow">
-        Categoría
-        <input bind:value={form.category} list="categories" maxlength="60" placeholder="Opcional" />
-      </label>
-    </div>
+    <fieldset>
+      <legend>Caduca en</legend>
+      <div class="hscroll presets" use:dragScroll>
+        {#each EXPIRY_PRESETS as p (p.days)}
+          <button
+            type="button"
+            class="chip"
+            class:active={preset === p.days}
+            aria-pressed={preset === p.days}
+            onclick={() => pickPreset(p.days)}>{p.label}</button
+          >
+        {/each}
+        <button
+          type="button"
+          class="chip"
+          class:active={manualDate}
+          aria-pressed={manualDate}
+          onclick={() => {
+            manualDate = true;
+            preset = null;
+          }}>📅 Fecha exacta</button
+        >
+      </div>
+      {#if manualDate}
+        <input
+          class="date"
+          type="date"
+          aria-label="Fecha de caducidad"
+          bind:value={form.expiry_date}
+        />
+      {/if}
+      {#if form.expiry_date}
+        <p class="expiry-line">
+          <span class="badge {expiry.state}">{formatDate(form.expiry_date)}</span>
+          {#if !manualDate}
+            <button type="button" class="link" onclick={() => (manualDate = true)}>Ajustar</button>
+          {/if}
+          <button type="button" class="link muted" onclick={clearExpiry}>Sin fecha</button>
+        </p>
+      {/if}
+    </fieldset>
+
+    <label>
+      Categoría
+      <input bind:value={form.category} list="categories" maxlength="60" placeholder="Opcional" />
+    </label>
     <datalist id="categories">
       {#each inventory.categories as c (c)}<option value={c}></option>{/each}
     </datalist>
 
     {#if more}
       <label>
-        Avisar cuando queden ≤
+        Avisar y añadir a la compra cuando queden ≤
         <input
           type="number"
           inputmode="decimal"
@@ -159,6 +229,12 @@
       </label>
     {:else}
       <button type="button" class="link" onclick={() => (more = true)}>+ Más opciones</button>
+    {/if}
+
+    {#if editing}
+      <button type="button" class="ghost" disabled={inList} onclick={addToShopping}>
+        {inList ? '🛒 Ya está en la lista de la compra' : '🛒 Añadir a la lista de la compra'}
+      </button>
     {/if}
 
     <footer>
@@ -265,6 +341,14 @@
     white-space: nowrap;
     font-size: 0.85rem;
   }
+  @media (max-width: 480px) {
+    .segmented label {
+      flex-direction: column;
+      align-items: center;
+      gap: 0;
+      font-size: 0.75rem;
+    }
+  }
   .segmented label.active {
     background: var(--surface);
     box-shadow: 0 1px 3px rgb(0 0 0 / 0.15);
@@ -284,6 +368,27 @@
     color: var(--accent);
     font-weight: 600;
     padding: 0;
+  }
+  .link.muted {
+    color: var(--text-muted);
+  }
+  .presets {
+    /* el diálogo tiene padding --sp-4: la fila llega a los bordes como en la vista */
+    padding-block: 2px;
+  }
+  .presets .chip {
+    font-size: 0.9rem;
+  }
+  .date {
+    margin-top: var(--sp-2);
+  }
+  .expiry-line {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--sp-3);
+    margin: var(--sp-2) 0 0;
+    font-size: 0.9rem;
   }
   footer {
     padding-top: var(--sp-2);

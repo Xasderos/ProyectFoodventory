@@ -1,10 +1,12 @@
 // Textos de UI y reglas de presentación. Centralizado para no repetir literales.
 import type { Location, Unit } from './types';
 
+// Orden = orden de las pestañas. Mismo orden que el enum Location del backend.
 export const LOCATIONS: { value: Location; label: string; icon: string }[] = [
-  { value: 'pantry', label: 'Despensa', icon: '🥫' },
-  { value: 'fridge', label: 'Nevera', icon: '🧊' },
+  { value: 'fridge', label: 'Frigorífico', icon: '🧊' },
   { value: 'freezer', label: 'Congelador', icon: '❄️' },
+  { value: 'cupboard', label: 'Armario', icon: '🗄️' },
+  { value: 'other', label: 'Otros', icon: '📦' },
 ];
 
 export const UNITS: { value: Unit; label: string }[] = [
@@ -24,11 +26,43 @@ export const STEP: Record<Unit, number> = { unit: 1, g: 100, ml: 100, kg: 0.5, l
 export const formatQty = (q: number) =>
   new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 }).format(q);
 
-// ---- Caducidad ----
-/** Días a partir de los cuales se avisa de "caduca pronto". */
-export const EXPIRY_WARNING_DAYS = 3;
+/** Pulsación larga en +/− = este múltiplo del paso (p. ej. +10 ud de golpe). */
+export const LONG_PRESS_FACTOR = 10;
 
-export type ExpiryState = 'expired' | 'soon' | 'ok' | 'none';
+// ---- Caducidad ----
+/**
+ * Nivel de aviso, siempre automático: amarillo ≤7 días, naranja ≤3, rojo ≤1, caducado.
+ * 'ok' = con fecha pero lejana; 'none' = sin fecha.
+ */
+export type ExpiryState = 'expired' | 'red' | 'orange' | 'yellow' | 'ok' | 'none';
+
+const EXPIRY_LEVELS: { maxDays: number; state: ExpiryState }[] = [
+  { maxDays: 1, state: 'red' },
+  { maxDays: 3, state: 'orange' },
+  { maxDays: 7, state: 'yellow' },
+];
+
+/**
+ * Atajos de caducidad del formulario. Conservadores: restan margen para que la fecha calculada
+ * nunca sea posterior a la real ("1 mes" = 28 días). Luego se puede ajustar a mano.
+ */
+export const EXPIRY_PRESETS: { label: string; days: number }[] = [
+  { label: '3 días', days: 3 },
+  { label: '1 semana', days: 6 },
+  { label: '2 semanas', days: 13 },
+  { label: '1 mes', days: 28 },
+  { label: '3 meses', days: 85 },
+  { label: '6 meses', days: 175 },
+  { label: '1 año', days: 355 },
+];
+
+/** Fecha local de hoy + n días en ISO yyyy-mm-dd. */
+export function isoInDays(n: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  const p = (x: number) => String(x).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
 
 /** Días hasta la caducidad (negativo = caducado). Se compara en fecha local, sin horas. */
 export function daysUntil(iso: string | null): number | null {
@@ -39,13 +73,22 @@ export function daysUntil(iso: string | null): number | null {
   return Math.round((Date.UTC(y, m - 1, d) - t0) / 86_400_000);
 }
 
+export const formatDate = (iso: string) =>
+  new Date(iso + 'T00:00:00').toLocaleDateString('es-ES', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+
 export function expiryInfo(iso: string | null): { state: ExpiryState; text: string } {
   const n = daysUntil(iso);
-  if (n === null) return { state: 'none', text: '' };
+  if (n === null || !iso) return { state: 'none', text: '' };
   if (n < 0) return { state: 'expired', text: n === -1 ? 'Caducó ayer' : `Caducó hace ${-n} días` };
-  if (n === 0) return { state: 'soon', text: 'Caduca hoy' };
-  if (n === 1) return { state: 'soon', text: 'Caduca mañana' };
-  if (n <= EXPIRY_WARNING_DAYS) return { state: 'soon', text: `Caduca en ${n} días` };
+  const state = EXPIRY_LEVELS.find((l) => n <= l.maxDays)?.state ?? 'ok';
+  if (n === 0) return { state, text: 'Caduca hoy' };
+  if (n === 1) return { state, text: 'Caduca mañana' };
+  if (state !== 'ok') return { state, text: `Caduca en ${n} días` };
   const date = new Date(iso + 'T00:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
-  return { state: 'ok', text: `Cad. ${date}` };
+  return { state, text: `Cad. ${date}` };
 }

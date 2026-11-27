@@ -29,7 +29,7 @@ def test_create_validation(client):
 def test_filter_and_search(client):
     _create(client, name="Leche", location="fridge")
     _create(client, name="Guisantes", location="freezer", category="Verdura")
-    _create(client, name="Lentejas", location="pantry", category="Legumbres")
+    _create(client, name="Lentejas", location="cupboard", category="Legumbres")
     assert [i["name"] for i in client.get("/api/items?location=freezer").json()] == ["Guisantes"]
     assert [i["name"] for i in client.get("/api/items?q=LEG").json()] == ["Lentejas"]
     assert [i["name"] for i in client.get("/api/items?q=verd").json()] == ["Guisantes"]

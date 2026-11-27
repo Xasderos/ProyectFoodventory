@@ -1,7 +1,9 @@
 // Estado global del inventario (Svelte 5 runes). Los componentes leen `inventory` y llaman a sus
 // acciones; nunca llaman a la API directamente. Las acciones actualizan el estado local al instante
-// (optimista) y revierten si el servidor falla.
+// (optimista) y revierten si el servidor falla. Tras cada cambio se recarga la lista de la compra,
+// porque el backend puede haber añadido/retirado entradas automáticas ("queda poco").
 import { api } from './api';
+import { shopping } from './shopping.svelte';
 import { toast } from './toast.svelte';
 import type { Item, ItemInput } from './types';
 
@@ -32,12 +34,14 @@ class Inventory {
   async create(data: ItemInput) {
     const item = await api.createItem(data);
     this.items.push(item);
+    shopping.load();
     return item;
   }
 
   async update(id: number, data: Partial<ItemInput>) {
     const item = await api.updateItem(id, data);
     this.replace(item);
+    shopping.load();
     return item;
   }
 
@@ -46,6 +50,7 @@ class Inventory {
     item.quantity = Math.max(0, +(prev + delta).toFixed(3));
     try {
       this.replace(await api.adjustItem(item.id, delta));
+      shopping.load();
     } catch (e) {
       item.quantity = prev;
       toast.show(`No se pudo actualizar: ${(e as Error).message}`);
@@ -57,6 +62,7 @@ class Inventory {
     this.items = this.items.filter((i) => i.id !== item.id);
     try {
       await api.deleteItem(item.id);
+      shopping.load();
     } catch (e) {
       this.items.push(item);
       toast.show(`No se pudo borrar: ${(e as Error).message}`);
@@ -69,7 +75,7 @@ class Inventory {
     });
   }
 
-  private replace(item: Item) {
+  replace(item: Item) {
     const i = this.items.findIndex((x) => x.id === item.id);
     if (i >= 0) this.items[i] = item;
   }

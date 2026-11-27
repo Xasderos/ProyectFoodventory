@@ -1,17 +1,28 @@
 """Punto de entrada. Sirve la API en /api/* y el frontend compilado (SPA) en el resto de rutas."""
 
+import logging
+
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from app import auth
 from app.config import settings
-from app.routers import items
+from app.routers import items, shopping
 
 app = FastAPI(
     title="Foodventory", version="0.1.0", docs_url="/api/docs", openapi_url="/api/openapi.json"
 )
 
+app.middleware("http")(auth.require_auth)
+app.include_router(auth.router)
 app.include_router(items.router)
+app.include_router(shopping.router)
+
+if not auth.enabled():
+    logging.getLogger("uvicorn.error").warning(
+        "FV_PASSWORD no definida: la app está abierta sin contraseña."
+    )
 
 
 @app.get("/api/health", tags=["meta"])

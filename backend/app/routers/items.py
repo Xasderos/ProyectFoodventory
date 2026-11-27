@@ -1,4 +1,4 @@
-"""CRUD de inventario: /api/items."""
+"""CRUD de inventario: /api/items. Todo cambio de un Item pasa por shopping.sync_item()."""
 
 from typing import Annotated
 
@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.models import Item, Location
 from app.schemas import ItemCreate, ItemRead, ItemUpdate, QuantityAdjust
+from app.services import shopping
 
 router = APIRouter(prefix="/api/items", tags=["items"])
 DB = Annotated[Session, Depends(get_db)]
@@ -45,6 +46,7 @@ def list_items(
 def create_item(data: ItemCreate, db: DB):
     item = Item(**data.model_dump())
     db.add(item)
+    shopping.sync_item(db, item)
     db.commit()
     db.refresh(item)
     return item
@@ -60,6 +62,7 @@ def update_item(item_id: int, data: ItemUpdate, db: DB):
     item = _get_or_404(db, item_id)
     for k, v in data.model_dump(exclude_unset=True).items():
         setattr(item, k, v)
+    shopping.sync_item(db, item)
     db.commit()
     db.refresh(item)
     return item
@@ -69,6 +72,7 @@ def update_item(item_id: int, data: ItemUpdate, db: DB):
 def adjust_quantity(item_id: int, data: QuantityAdjust, db: DB):
     item = _get_or_404(db, item_id)
     item.quantity = max(0.0, round(item.quantity + data.delta, 3))
+    shopping.sync_item(db, item)
     db.commit()
     db.refresh(item)
     return item
@@ -76,6 +80,8 @@ def adjust_quantity(item_id: int, data: QuantityAdjust, db: DB):
 
 @router.delete("/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_item(item_id: int, db: DB):
-    db.delete(_get_or_404(db, item_id))
+    item = _get_or_404(db, item_id)
+    shopping.on_item_deleted(db, item.id)
+    db.delete(item)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

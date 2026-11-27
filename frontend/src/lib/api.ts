@@ -1,11 +1,26 @@
 // Cliente HTTP mínimo. Único punto que conoce las URLs del backend.
-import type { Item, ItemInput } from './types';
+import type {
+  AuthStatus,
+  Item,
+  ItemInput,
+  PurchaseOut,
+  ShoppingEntry,
+  ShoppingInput,
+} from './types';
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
     super(message);
   }
 }
+
+// auth.svelte.ts registra aquí qué hacer ante un 401 (sesión caducada → pantalla de login).
+// Se inyecta para evitar una dependencia circular api ↔ auth.
+let onUnauthorized = () => {};
+export const setUnauthorizedHandler = (fn: () => void) => (onUnauthorized = fn);
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`/api${path}`, {
@@ -21,17 +36,38 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     } catch {
       /* respuesta sin JSON */
     }
+    if (res.status === 401 && !path.startsWith('/auth/')) onUnauthorized();
     throw new ApiError(res.status, msg);
   }
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
 
+const json = (method: string, body: unknown): RequestInit => ({
+  method,
+  body: JSON.stringify(body),
+});
+
 export const api = {
+  // Inventario
   listItems: () => request<Item[]>('/items'),
-  createItem: (data: ItemInput) => request<Item>('/items', { method: 'POST', body: JSON.stringify(data) }),
+  createItem: (data: ItemInput) => request<Item>('/items', json('POST', data)),
   updateItem: (id: number, data: Partial<ItemInput>) =>
-    request<Item>(`/items/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+    request<Item>(`/items/${id}`, json('PATCH', data)),
   adjustItem: (id: number, delta: number) =>
-    request<Item>(`/items/${id}/adjust`, { method: 'POST', body: JSON.stringify({ delta }) }),
+    request<Item>(`/items/${id}/adjust`, json('POST', { delta })),
   deleteItem: (id: number) => request<void>(`/items/${id}`, { method: 'DELETE' }),
+
+  // Lista de la compra
+  listShopping: () => request<ShoppingEntry[]>('/shopping'),
+  addShopping: (data: ShoppingInput) => request<ShoppingEntry>('/shopping', json('POST', data)),
+  updateShopping: (id: number, quantity: number) =>
+    request<ShoppingEntry>(`/shopping/${id}`, json('PATCH', { quantity })),
+  deleteShopping: (id: number) => request<void>(`/shopping/${id}`, { method: 'DELETE' }),
+  purchase: (id: number, quantity?: number | null) =>
+    request<PurchaseOut>(`/shopping/${id}/purchase`, json('POST', { quantity })),
+
+  // Acceso
+  authStatus: () => request<AuthStatus>('/auth/status'),
+  login: (password: string) => request<void>('/auth/login', json('POST', { password })),
+  logout: () => request<void>('/auth/logout', { method: 'POST' }),
 };
