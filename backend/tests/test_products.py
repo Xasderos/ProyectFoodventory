@@ -20,6 +20,17 @@ def test_create_item_remembers_product(client):
     assert p["category"] == "Lácteos" and p["low_alert"] == 25 and p["expiry_days"] == 10
 
 
+def test_lot_without_date_keeps_shelf_life(client):
+    exp = (date.today() + timedelta(days=10)).isoformat()
+    item = _item(client, expiry_date=exp)
+    client.patch(f"/api/items/{item['id']}", json={"expiry_date": None})
+    _item(client)  # otro lote sin fecha
+    [p] = _products(client)
+    assert p["expiry_days"] == 10
+    client.patch(f"/api/products/{p['id']}", json={"expiry_days": None})  # solo así se olvida
+    assert _products(client)[0]["expiry_days"] is None
+
+
 def test_product_survives_item_delete_and_keeps_latest(client):
     item = _item(client)
     client.patch(f"/api/items/{item['id']}", json={"unit": "ml", "quantity": 500})

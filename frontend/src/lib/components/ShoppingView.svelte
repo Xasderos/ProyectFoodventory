@@ -1,7 +1,7 @@
 <!--
   Vista Lista de la compra.
   - Arriba: campo para añadir (autocompleta con el inventario; si coincide, queda vinculado).
-  - Marcar (círculo) = comprado: si está vinculado suma la cantidad al inventario. Con Deshacer.
+  - Deslizar ← = comprado (si está vinculado suma la cantidad al inventario) · → = quitar. Con Deshacer.
   - Los productos con "queda poco" aparecen solos (los añade el backend).
 -->
 <script lang="ts">
@@ -76,7 +76,7 @@
         <ShoppingRow {entry} />
       {/each}
     </ul>
-    <p class="hint">Marca el círculo al comprar: se suma al inventario.</p>
+    <p class="hint">Desliza ← al comprarlo (se suma al inventario) · → para quitarlo.</p>
   {/if}
 </main>
 

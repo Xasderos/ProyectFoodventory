@@ -3,7 +3,9 @@
 - remember(): llamar tras el alta o la edición (diálogo) de un Item. Los +/− y las compras NO
   cuentan: solo cambian existencias, no el "modelo" del producto.
 - La cantidad habitual es full_quantity (lo que se añadió / el último 100 % fijado a mano).
-- La vida útil se guarda en días (expiry_date − fecha de compra del lote, added_on).
+- La vida útil se guarda en días (expiry_date − fecha de compra del lote, added_on). Un lote sin
+  fecha NO la borra (quitar la fecha de un lote no es olvidar el producto): solo se olvida desde la
+  vista Productos (PATCH /api/products).
 """
 
 from sqlalchemy import select
@@ -40,5 +42,7 @@ def remember(db: Session, item: Item) -> Product:
     product.location = item.location
     product.category = item.category
     product.low_alert = item.low_alert
-    product.expiry_days = expiry_days(item)
+    days = expiry_days(item)
+    if days is not None:
+        product.expiry_days = days
     return product

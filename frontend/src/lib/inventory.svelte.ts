@@ -6,7 +6,7 @@
 // Lotes: varios Items con el mismo nombre son el mismo producto (cada uno con su fecha de compra).
 import { api } from './api';
 import { catalog } from './catalog.svelte';
-import { consumeOrder, productKey } from './labels';
+import { consumeOrder, formatQty, pluralLots, productKey, unitLabel } from './labels';
 import { shopping } from './shopping.svelte';
 import { toast } from './toast.svelte';
 import type { Item, ItemCreateInput, ItemInput, ShoppingEntry } from './types';
@@ -88,19 +88,33 @@ class Inventory {
   }
 
   /** +/− sobre varios lotes del mismo producto. − gasta primero lo que caduca antes (FEFO) y, si no
-   * basta, sigue con el siguiente lote; + va a refillTarget(). */
+   * basta, sigue con el siguiente lote; + va a refillTarget(). Si el − toca varios lotes, ofrece
+   * «Deshacer» (devuelve a cada lote lo que se le quitó). */
   async consume(lots: Item[], delta: number) {
     if (delta > 0) return this.adjust(this.refillTarget(lots), delta);
     let left = -delta;
-    const ops: Promise<void>[] = [];
+    const taken: [Item, number][] = [];
     for (const lot of consumeOrder(lots)) {
       if (left <= 0) break;
       const take = Math.min(lot.quantity, left);
       if (take <= 0) continue;
       left = +(left - take).toFixed(3);
-      ops.push(this.adjust(lot, -take));
+      taken.push([lot, take]);
     }
-    await Promise.all(ops);
+    await Promise.all(taken.map(([lot, take]) => this.adjust(lot, -take)));
+    if (taken.length < 2) return;
+    const total = +taken.reduce((s, [, t]) => s + t, 0).toFixed(3);
+    const { name, unit } = taken[0][0];
+    toast.show(`${name}: −${formatQty(total)} ${unitLabel(unit)} de ${pluralLots(taken.length)}`, {
+      label: 'Deshacer',
+      run: async () => {
+        // Por id: el objeto del lote puede haberse reemplazado al responder el servidor.
+        for (const [lot, take] of taken) {
+          const cur = this.items.find((i) => i.id === lot.id);
+          if (cur) await this.adjust(cur, take);
+        }
+      },
+    });
   }
 
   /** Borra y ofrece "Deshacer" (recrea el lote con los mismos datos y fecha).

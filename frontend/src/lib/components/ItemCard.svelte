@@ -243,37 +243,6 @@
 </li>
 
 <style>
-  .swipe {
-    position: relative;
-    border-radius: var(--radius);
-    overflow: clip; /* la tarjeta desplazada no asoma ni crea scroll horizontal */
-    user-select: none; /* arrastrar con ratón no selecciona texto */
-    -webkit-user-select: none;
-  }
-  /* Capa que asoma al deslizar: rojo (eliminar, a la izquierda) o acento (compra, a la derecha). */
-  .under {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    padding: 0 var(--sp-4);
-    border-radius: var(--radius);
-    font-weight: 700;
-    color: var(--text-muted);
-    background: var(--chip);
-    transition: background 0.15s;
-  }
-  .under.shop {
-    justify-content: flex-end;
-  }
-  .under.del.armed {
-    background: var(--danger-bg);
-    color: var(--danger);
-  }
-  .under.shop.armed {
-    background: var(--accent);
-    color: var(--on-accent);
-  }
   .confirm {
     display: flex;
     align-items: center;
