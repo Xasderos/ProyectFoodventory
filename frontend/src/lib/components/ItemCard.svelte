@@ -1,12 +1,24 @@
 <!--
   Fila del inventario: toca el cuerpo para editar; +/− ajusta un paso, mantener pulsado = ×10.
-  El borde izquierdo y la etiqueta toman el color del aviso de caducidad.
+  El borde izquierdo y la etiqueta toman el color del aviso de caducidad; abajo, barra de stock.
+  Deslizar ← = añadir a la compra · deslizar → = eliminar (pide confirmación en la propia fila).
 -->
 <script lang="ts">
   import { inventory } from '../inventory.svelte';
-  import { expiryInfo, formatQty, isLow, LOCATIONS, LONG_PRESS_FACTOR, STEP, unitLabel } from '../labels';
+  import {
+    expiryInfo,
+    formatQty,
+    isLow,
+    LOCATIONS,
+    LONG_PRESS_FACTOR,
+    STEP,
+    stockPercent,
+    unitLabel,
+  } from '../labels';
   import { longPress } from '../longPress';
   import { shopping } from '../shopping.svelte';
+  import { swipe } from '../swipe';
+  import { toast } from '../toast.svelte';
   import type { Item } from '../types';
 
   let { item, showLocation, onedit }: { item: Item; showLocation: boolean; onedit: () => void } =
@@ -18,6 +30,43 @@
   const inList = $derived(shopping.byItem.has(item.id));
   const loc = $derived(LOCATIONS.find((l) => l.value === item.location));
   const big = $derived(step * LONG_PRESS_FACTOR);
+  const pct = $derived(stockPercent(item));
+
+  // ---- Deslizar ----
+  let width = $state(0);
+  let dx = $state(0); // desplazamiento actual de la tarjeta
+  let dragging = $state(false);
+  let confirming = $state(false); // tras deslizar →: "¿Eliminar?" en la propia fila
+  const threshold = $derived(Math.min(110, width * 0.33));
+  const armed = $derived(Math.abs(dx) >= threshold);
+  const dir = $derived(confirming || dx > 0 ? 'del' : dx < 0 ? 'shop' : null);
+
+  function onmove(d: number) {
+    const wasArmed = armed;
+    dragging = true;
+    dx = Math.max(-width, Math.min(width, d));
+    if (armed && !wasArmed) navigator.vibrate?.(15);
+  }
+  function onend(d: number) {
+    dragging = false;
+    if (d <= -threshold) toShopping();
+    if (d >= threshold) {
+      confirming = true;
+      dx = width; // la tarjeta sale y deja ver la confirmación
+    } else dx = 0;
+  }
+  async function toShopping() {
+    if (inList) return toast.show(`«${item.name}» ya está en la lista de la compra`, null, 2500);
+    try {
+      await shopping.addItem(item);
+    } catch (err) {
+      toast.show(`No se pudo añadir: ${(err as Error).message}`);
+    }
+  }
+  function cancelDelete() {
+    confirming = false;
+    dx = 0;
+  }
 
   // Indicador breve ("+10") para confirmar que la pulsación larga ha hecho efecto.
   let bump = $state<string | null>(null);
@@ -30,43 +79,136 @@
   }
 </script>
 
-<li class="card exp-{expiry.state}" class:empty={item.quantity === 0}>
-  <button class="body" onclick={onedit} aria-label="Editar {item.name}">
-    <span class="name">{item.name}</span>
-    <span class="meta">
-      {#if showLocation && loc}<span title={loc.label}>{loc.icon} {loc.label}</span>{/if}
-      {#if item.category}<span>{item.category}</span>{/if}
-      {#if expiry.text}<span class="badge {expiry.state}">{expiry.text}</span>{/if}
-      {#if low}<span class="badge low">{item.quantity === 0 ? 'Agotado' : 'Queda poco'}</span>{/if}
-      {#if inList}<span title="En la lista de la compra">🛒</span>{/if}
-    </span>
-  </button>
+<li class="swipe" bind:clientWidth={width}>
+  {#if dir}
+    <div class="under {dir}" class:armed={armed || confirming}>
+      {#if confirming}
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div class="confirm" onkeydown={(e) => e.key === 'Escape' && cancelDelete()}>
+          <span class="ask">¿Eliminar «{item.name}»?</span>
+          <button class="ghost" onclick={cancelDelete}>No</button>
+          <button class="danger" onclick={() => inventory.remove(item)}>Eliminar</button>
+        </div>
+      {:else if dir === 'del'}
+        <span>🗑️ Eliminar</span>
+      {:else}
+        <span>{inList ? '🛒 Ya en la lista' : '🛒 A la compra'}</span>
+      {/if}
+    </div>
+  {/if}
 
-  <div class="qty">
-    <button
-      class="round"
-      aria-label="Quitar {formatQty(step)} {unitLabel(item.unit)}"
-      title="Mantén pulsado para quitar {formatQty(big)}"
-      disabled={item.quantity === 0}
-      use:longPress={() => adjustBig(-1)}
-      onclick={() => inventory.adjust(item, -step)}>−</button
-    >
-    <span class="value"
-      ><strong>{formatQty(item.quantity)}</strong> <small>{unitLabel(item.unit)}</small>
-      {#if bump}<span class="bump" aria-live="polite">{bump}</span>{/if}</span
-    >
-    <button
-      class="round"
-      aria-label="Añadir {formatQty(step)} {unitLabel(item.unit)}"
-      title="Mantén pulsado para añadir {formatQty(big)}"
-      use:longPress={() => adjustBig(1)}
-      onclick={() => inventory.adjust(item, step)}>+</button
-    >
+  <div
+    class="card exp-{expiry.state}"
+    class:empty={item.quantity === 0}
+    class:dragging
+    style:transform={dx ? `translateX(${dx}px)` : undefined}
+    inert={confirming}
+    use:swipe={{ onmove, onend, disabled: confirming }}
+  >
+    <button class="body" onclick={onedit} aria-label="Editar {item.name}">
+      <span class="name">{item.name}</span>
+      <span class="meta">
+        {#if showLocation && loc}<span title={loc.label}>{loc.icon} {loc.label}</span>{/if}
+        {#if item.category}<span>{item.category}</span>{/if}
+        {#if expiry.text}<span class="badge {expiry.state}">{expiry.text}</span>{/if}
+        {#if low}<span class="badge low">{item.quantity === 0 ? 'Agotado' : 'Queda poco'}</span>{/if}
+        {#if inList}<span title="En la lista de la compra">🛒</span>{/if}
+      </span>
+    </button>
+
+    <div class="qty" data-noswipe>
+      <button
+        class="round"
+        aria-label="Quitar {formatQty(step)} {unitLabel(item.unit)}"
+        title="Mantén pulsado para quitar {formatQty(big)}"
+        disabled={item.quantity === 0}
+        use:longPress={() => adjustBig(-1)}
+        onclick={() => inventory.adjust(item, -step)}>−</button
+      >
+      <span class="value"
+        ><strong>{formatQty(item.quantity)}</strong> <small>{unitLabel(item.unit)}</small>
+        {#if bump}<span class="bump" aria-live="polite">{bump}</span>{/if}</span
+      >
+      <button
+        class="round"
+        aria-label="Añadir {formatQty(step)} {unitLabel(item.unit)}"
+        title="Mantén pulsado para añadir {formatQty(big)}"
+        use:longPress={() => adjustBig(1)}
+        onclick={() => inventory.adjust(item, step)}>+</button
+      >
+    </div>
+
+    <!-- Barra de stock: % que queda respecto al 100 % (full_quantity). -->
+    <span
+      class="stock"
+      class:low
+      style:--pct="{pct}%"
+      role="img"
+      aria-label="Queda un {pct} %"
+      title="Queda un {pct} %"
+    ></span>
   </div>
 </li>
 
 <style>
+  .swipe {
+    position: relative;
+    border-radius: var(--radius);
+    overflow: clip; /* la tarjeta desplazada no asoma ni crea scroll horizontal */
+    user-select: none; /* arrastrar con ratón no selecciona texto */
+    -webkit-user-select: none;
+  }
+  /* Capa que asoma al deslizar: rojo (eliminar, a la izquierda) o acento (compra, a la derecha). */
+  .under {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    padding: 0 var(--sp-4);
+    border-radius: var(--radius);
+    font-weight: 700;
+    color: var(--text-muted);
+    background: var(--chip);
+    transition: background 0.15s;
+  }
+  .under.shop {
+    justify-content: flex-end;
+  }
+  .under.del.armed {
+    background: var(--danger-bg);
+    color: var(--danger);
+  }
+  .under.shop.armed {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  .confirm {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    width: 100%;
+  }
+  .ask {
+    flex: 1;
+    font-size: 0.9rem;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .confirm button {
+    flex: none;
+    min-height: 40px;
+    padding: 0 var(--sp-3);
+  }
+  .confirm .ghost {
+    background: var(--surface);
+  }
   .card {
+    position: relative;
+    overflow: hidden;
+    touch-action: pan-y; /* scroll vertical nativo; el horizontal es el gesto de deslizar */
+    transition: transform 0.2s ease-out;
     display: flex;
     align-items: center;
     gap: var(--sp-2);
@@ -74,6 +216,22 @@
     border: 1px solid var(--border);
     border-radius: var(--radius);
     padding: var(--sp-2) var(--sp-2) var(--sp-2) 0;
+  }
+  .card.dragging {
+    transition: none;
+  }
+  .stock {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    background: linear-gradient(to right, var(--bar) var(--pct), var(--chip) var(--pct));
+    --bar: var(--accent);
+    pointer-events: none;
+  }
+  .stock.low {
+    --bar: var(--info);
   }
   .card.empty .name {
     color: var(--text-muted);

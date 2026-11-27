@@ -1,8 +1,10 @@
 // Estado global del inventario (Svelte 5 runes). Los componentes leen `inventory` y llaman a sus
 // acciones; nunca llaman a la API directamente. Las acciones actualizan el estado local al instante
 // (optimista) y revierten si el servidor falla. Tras cada cambio se recarga la lista de la compra,
-// porque el backend puede haber añadido/retirado entradas automáticas ("queda poco").
+// porque el backend puede haber añadido/retirado entradas automáticas ("queda poco"); tras altas
+// y ediciones, también el catálogo (el backend guarda ahí la versión más reciente del producto).
 import { api } from './api';
+import { catalog } from './catalog.svelte';
 import { shopping } from './shopping.svelte';
 import { toast } from './toast.svelte';
 import type { Item, ItemCreateInput, ItemInput } from './types';
@@ -35,6 +37,7 @@ class Inventory {
     const item = await api.createItem(data);
     this.items.push(item);
     shopping.load();
+    catalog.load(); // el alta actualiza el catálogo de productos
     return item;
   }
 
@@ -42,6 +45,7 @@ class Inventory {
     const item = await api.updateItem(id, data);
     this.replace(item);
     shopping.load();
+    catalog.load();
     return item;
   }
 

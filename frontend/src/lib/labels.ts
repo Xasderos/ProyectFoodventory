@@ -21,7 +21,13 @@ export const locationLabel = (l: Location) => LOCATIONS.find((x) => x.value === 
 export const unitLabel = (u: Unit) => UNITS.find((x) => x.value === u)?.label ?? u;
 
 /** Paso de los botones rápidos +/- según la unidad. */
-export const STEP: Record<Unit, number> = { unit: 1, g: 100, ml: 100, kg: 0.5, l: 0.5 };
+export const STEP: Record<Unit, number> = {
+  unit: 1,
+  g: 100,
+  ml: 100,
+  kg: 0.5,
+  l: 0.5,
+};
 
 export const formatQty = (q: number) =>
   new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 }).format(q);
@@ -42,6 +48,12 @@ export const lowThreshold = (alert: LowAlert | null, full: number) =>
 export function isLow(item: Pick<Item, 'quantity' | 'low_alert' | 'full_quantity'>): boolean {
   const t = lowThreshold(item.low_alert, item.full_quantity);
   return t !== null && item.quantity <= t;
+}
+
+/** % de stock restante respecto al 100 % (full_quantity), para la barra de la tarjeta. */
+export function stockPercent(item: Pick<Item, 'quantity' | 'full_quantity'>): number {
+  if (item.full_quantity <= 0) return item.quantity > 0 ? 100 : 0;
+  return Math.min(100, Math.round((item.quantity / item.full_quantity) * 100));
 }
 
 /** Pulsación larga en +/− = este múltiplo del paso (p. ej. +10 ud de golpe). */
@@ -99,14 +111,42 @@ export const formatDate = (iso: string) =>
     year: 'numeric',
   });
 
-export function expiryInfo(iso: string | null): { state: ExpiryState; text: string } {
+export function expiryInfo(iso: string | null): {
+  state: ExpiryState;
+  text: string;
+} {
   const n = daysUntil(iso);
   if (n === null || !iso) return { state: 'none', text: '' };
-  if (n < 0) return { state: 'expired', text: n === -1 ? 'Caducó ayer' : `Caducó hace ${-n} días` };
+  if (n < 0)
+    return {
+      state: 'expired',
+      text: n === -1 ? 'Caducó ayer' : `Caducó hace ${-n} días`,
+    };
   const state = EXPIRY_LEVELS.find((l) => n <= l.maxDays)?.state ?? 'ok';
   if (n === 0) return { state, text: 'Caduca hoy' };
   if (n === 1) return { state, text: 'Caduca mañana' };
   if (state !== 'ok') return { state, text: `Caduca en ${n} días` };
-  const date = new Date(iso + 'T00:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+  const date = new Date(iso + 'T00:00:00').toLocaleDateString('es-ES', {
+    day: 'numeric',
+    month: 'short',
+  });
   return { state, text: `Cad. ${date}` };
 }
+
+/** Vida útil del catálogo en texto: nombre del atajo si coincide ("1 mes"), si no "N días". */
+export function shelfLifeLabel(days: number | null): string {
+  if (days === null) return '';
+  return (
+    EXPIRY_PRESETS.find((p) => p.days === days)?.label ?? (days === 1 ? '1 día' : `${days} días`)
+  );
+}
+
+/** Normaliza para buscar: sin mayúsculas ni tildes ("platano" encuentra "Plátano"). */
+export const norm = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+/** Clave de producto del catálogo (misma idea que backend catalog.key_of: sin mayúsculas). */
+export const productKey = (name: string) => name.trim().toLocaleLowerCase('es');

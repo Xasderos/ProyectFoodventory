@@ -1,4 +1,5 @@
-"""CRUD de inventario: /api/items. Todo cambio de un Item pasa por shopping.sync_item()."""
+"""CRUD de inventario: /api/items. Todo cambio de un Item pasa por shopping.sync_item();
+alta y edición actualizan además el catálogo (catalog.remember)."""
 
 from typing import Annotated
 
@@ -9,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.models import Item, Location
 from app.schemas import ItemCreate, ItemRead, ItemUpdate, QuantityAdjust
-from app.services import shopping
+from app.services import catalog, shopping
 
 router = APIRouter(prefix="/api/items", tags=["items"])
 DB = Annotated[Session, Depends(get_db)]
@@ -48,6 +49,8 @@ def create_item(data: ItemCreate, db: DB):
     item.full_quantity = max(data.full_quantity or 0, data.quantity)
     db.add(item)
     shopping.sync_item(db, item)
+    if data.full_quantity is None:  # no al "Deshacer" un borrado
+        catalog.remember(db, item)
     db.commit()
     db.refresh(item)
     return item
@@ -68,6 +71,7 @@ def update_item(item_id: int, data: ItemUpdate, db: DB):
     for k, v in changes.items():
         setattr(item, k, v)
     shopping.sync_item(db, item)
+    catalog.remember(db, item)
     db.commit()
     db.refresh(item)
     return item

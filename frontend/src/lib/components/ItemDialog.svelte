@@ -2,8 +2,11 @@
   Alta / edición de producto. <dialog> nativo: Esc cierra, foco atrapado, accesible.
   En móvil se muestra como hoja inferior; en escritorio, centrado.
   Solo el nombre es obligatorio: el resto tiene valores por defecto razonables.
+  En altas, si el nombre coincide con un producto del catálogo se precargan sus propiedades
+  (visibles y editables antes de añadir); mientras se escribe se sugieren coincidencias.
 -->
 <script lang="ts">
+  import { catalog } from '../catalog.svelte';
   import { dragScroll } from '../dragScroll';
   import { inventory } from '../inventory.svelte';
   import {
@@ -12,16 +15,18 @@
     formatDate,
     formatQty,
     isoInDays,
-    LOCATIONS,
     LOW_ALERTS,
     lowThreshold,
+    norm,
+    productKey,
     unitLabel,
     UNITS,
   } from '../labels';
   import { shopping } from '../shopping.svelte';
   import { toast } from '../toast.svelte';
   import { ui } from '../ui.svelte';
-  import type { Item, ItemInput, Location } from '../types';
+  import type { Item, ItemInput, Location, Product } from '../types';
+  import LocationPicker from './LocationPicker.svelte';
 
   let dialog: HTMLDialogElement;
   let nameInput: HTMLInputElement;
@@ -59,6 +64,65 @@
     };
   }
 
+  // ---- Catálogo (solo altas) ----
+  let fromCatalog = $state<Product | null>(null); // producto cuyos datos están cargados
+  let dismissedKey: string | null = null; // "Descartar": no volver a cargar ese mismo producto
+  let beforeCatalog: { form: ItemInput; preset: number | null; more: boolean } | null = null;
+
+  const suggestions = $derived.by(() => {
+    const q = norm(form.name.trim());
+    if (editing || fromCatalog || !q) return [];
+    const hits = catalog.products.filter((p) => norm(p.name).includes(q));
+    // primero los que empiezan por lo escrito
+    hits.sort((a, b) => Number(!norm(a.name).startsWith(q)) - Number(!norm(b.name).startsWith(q)));
+    return hits.slice(0, 6);
+  });
+
+  function applyProduct(p: Product) {
+    if (!fromCatalog) beforeCatalog = { form: { ...form }, preset, more };
+    fromCatalog = p;
+    Object.assign(form, {
+      quantity: p.quantity,
+      unit: p.unit,
+      location: p.location,
+      category: p.category,
+      low_alert: p.low_alert,
+      expiry_date: p.expiry_days === null ? null : isoInDays(p.expiry_days),
+    });
+    preset = EXPIRY_PRESETS.some((x) => x.days === p.expiry_days) ? p.expiry_days : null;
+    manualDate = false;
+    if (p.low_alert !== 0) more = true;
+  }
+
+  /** Vuelve a los valores de antes de cargar el catálogo (conserva el nombre escrito). */
+  function undoCatalog() {
+    if (beforeCatalog) {
+      form = { ...beforeCatalog.form, name: form.name };
+      preset = beforeCatalog.preset;
+      more = beforeCatalog.more;
+    }
+    manualDate = false;
+    fromCatalog = null;
+    beforeCatalog = null;
+  }
+
+  function onNameInput(name: string) {
+    if (editing) return;
+    const p = catalog.find(name);
+    if (p && p !== fromCatalog && productKey(p.name) !== dismissedKey) applyProduct(p);
+    else if (!p && fromCatalog) undoCatalog();
+  }
+
+  function pickSuggestion(p: Product) {
+    form.name = p.name;
+    applyProduct(p);
+  }
+
+  function dismissCatalog() {
+    dismissedKey = fromCatalog && productKey(fromCatalog.name);
+    undoCatalog();
+  }
+
   /** API pública del componente (vía bind:this). */
   export function open(item: Item | null, defaultLocation: Location = ui.lastLocation) {
     editing = item;
@@ -69,6 +133,9 @@
       form = blank(defaultLocation);
     }
     confirmDelete = false;
+    fromCatalog = null;
+    beforeCatalog = null;
+    dismissedKey = null;
     preset = null;
     manualDate = false;
     more = !!(item && (item.low_alert !== 0 || item.notes));
@@ -131,7 +198,7 @@
   }
 </script>
 
-<dialog bind:this={dialog} onclick={(e) => e.target === dialog && close()}>
+<dialog class="sheet" bind:this={dialog} onclick={(e) => e.target === dialog && close()}>
   <form onsubmit={submit}>
     <header>
       <h2>{editing ? 'Editar producto' : 'Nuevo producto'}</h2>
@@ -148,8 +215,21 @@
         placeholder="Ej. Leche semidesnatada"
         autocomplete="off"
         enterkeyhint="done"
+        oninput={(e) => onNameInput(e.currentTarget.value)}
       />
     </label>
+    {#if fromCatalog}
+      <p class="catalog-line">
+        <span>📋 Datos de tu catálogo: revísalos y añade.</span>
+        <button type="button" class="link muted" onclick={dismissCatalog}>Descartar</button>
+      </p>
+    {:else if suggestions.length}
+      <div class="hscroll suggest" use:dragScroll aria-label="Productos conocidos">
+        {#each suggestions as p (p.id)}
+          <button type="button" class="chip" onclick={() => pickSuggestion(p)}>📋 {p.name}</button>
+        {/each}
+      </div>
+    {/if}
 
     <div class="row">
       <label class="grow">
@@ -164,17 +244,7 @@
       </label>
     </div>
 
-    <fieldset>
-      <legend>Ubicación</legend>
-      <div class="segmented">
-        {#each LOCATIONS as l (l.value)}
-          <label class:active={form.location === l.value}>
-            <input type="radio" name="location" value={l.value} bind:group={form.location} />
-            <span aria-hidden="true">{l.icon}</span> {l.label}
-          </label>
-        {/each}
-      </div>
-    </fieldset>
+    <LocationPicker bind:value={form.location} />
 
     <fieldset>
       <legend>Caduca en</legend>
@@ -282,134 +352,23 @@
 </dialog>
 
 <style>
-  dialog {
-    border: 0;
-    padding: 0;
-    width: min(520px, 100%);
-    max-height: 92dvh;
-    border-radius: var(--radius-lg);
-    background: var(--surface);
-    color: var(--text);
-    box-shadow: var(--shadow);
-  }
-  dialog::backdrop {
-    background: rgb(0 0 0 / 0.4);
-  }
-  /* Móvil: hoja inferior */
-  @media (max-width: 600px) {
-    dialog {
-      margin: auto 0 0;
-      max-width: 100%;
-      border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-      padding-bottom: env(safe-area-inset-bottom);
-    }
-  }
-  form {
-    display: flex;
-    flex-direction: column;
-    gap: var(--sp-3);
-    padding: var(--sp-4);
-  }
-  header,
-  footer,
-  .row {
+  .catalog-line {
     display: flex;
     align-items: center;
-    gap: var(--sp-2);
-  }
-  .row {
-    align-items: flex-end;
-  }
-  h2 {
-    flex: 1;
-    margin: 0;
-    font-size: 1.15rem;
-  }
-  label {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
+    flex-wrap: wrap;
+    gap: var(--sp-1) var(--sp-3);
+    margin: calc(-1 * var(--sp-1)) 0 0;
     font-size: 0.85rem;
-    font-weight: 600;
-    color: var(--text-muted);
-  }
-  .grow {
-    flex: 1;
-    min-width: 0;
-  }
-  fieldset {
-    border: 0;
-    margin: 0;
-    padding: 0;
-    /* por defecto min-width: min-content → las filas desplazables desbordaban el diálogo */
-    min-width: 0;
-  }
-  .hint {
-    margin: var(--sp-2) 0 0;
-    font-size: 0.85rem;
-    color: var(--text-muted);
-  }
-  legend {
-    font-size: 0.85rem;
-    font-weight: 600;
-    color: var(--text-muted);
-    margin-bottom: 4px;
-  }
-  .segmented {
-    display: flex;
-    gap: 4px;
-    background: var(--chip);
-    padding: 4px;
-    border-radius: var(--radius);
-  }
-  .segmented label {
-    flex: 1;
-    flex-direction: row;
-    justify-content: center;
-    padding: var(--sp-2) 4px;
-    border-radius: calc(var(--radius) - 4px);
-    color: var(--text);
-    cursor: pointer;
-    white-space: nowrap;
-    font-size: 0.85rem;
-  }
-  @media (max-width: 480px) {
-    .segmented label {
-      flex-direction: column;
-      align-items: center;
-      gap: 0;
-      font-size: 0.75rem;
-    }
-  }
-  .segmented label.active {
-    background: var(--surface);
-    box-shadow: 0 1px 3px rgb(0 0 0 / 0.15);
-  }
-  .segmented input {
-    position: absolute;
-    opacity: 0;
-    pointer-events: none;
-  }
-  .segmented label:has(input:focus-visible) {
-    outline: 2px solid var(--accent);
-  }
-  .link {
-    align-self: flex-start;
-    background: none;
-    border: 0;
     color: var(--accent);
     font-weight: 600;
-    padding: 0;
   }
-  .link.muted {
-    color: var(--text-muted);
+  .suggest {
+    margin-top: calc(-1 * var(--sp-1));
+    padding-block: 2px;
   }
   .presets {
     /* el diálogo tiene padding --sp-4: la fila llega a los bordes como en la vista */
     padding-block: 2px;
-  }
-  fieldset .chip {
-    font-size: 0.9rem;
   }
   .date {
     margin-top: var(--sp-2);
@@ -421,11 +380,5 @@
     gap: var(--sp-3);
     margin: var(--sp-2) 0 0;
     font-size: 0.9rem;
-  }
-  footer {
-    padding-top: var(--sp-2);
-  }
-  .spacer {
-    flex: 1;
   }
 </style>

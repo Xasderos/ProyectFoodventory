@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app import auth
 from app.config import settings
-from app.routers import items, shopping
+from app.routers import items, products, shopping
 
 app = FastAPI(
     title="Foodventory", version="0.1.0", docs_url="/api/docs", openapi_url="/api/openapi.json"
@@ -18,6 +18,7 @@ app.middleware("http")(auth.require_auth)
 app.include_router(auth.router)
 app.include_router(items.router)
 app.include_router(shopping.router)
+app.include_router(products.router)
 
 if not auth.enabled():
     logging.getLogger("uvicorn.error").warning(

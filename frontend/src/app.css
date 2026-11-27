@@ -35,7 +35,12 @@
   --max-w: 760px;
 
   color-scheme: light;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
   font-size: 16px; /* >=16px evita el zoom automático de iOS al enfocar inputs */
   line-height: 1.4;
   color: var(--text);
@@ -171,7 +176,13 @@ textarea {
   /* Margen negativo = la fila llega al borde de la pantalla, el contenido sigue alineado. */
   margin-inline: calc(-1 * var(--sp-4));
   padding-inline: var(--sp-4);
-  mask-image: linear-gradient(to right, transparent, #000 var(--sp-4), #000 calc(100% - var(--sp-4)), transparent);
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--sp-4),
+    #000 calc(100% - var(--sp-4)),
+    transparent
+  );
   user-select: none;
 }
 .hscroll::-webkit-scrollbar {
@@ -261,4 +272,112 @@ main {
 }
 .state p {
   margin: 0;
+}
+
+/* Botón flotante de alta */
+.fab {
+  position: fixed;
+  right: max(var(--sp-4), calc((100vw - var(--max-w)) / 2 + var(--sp-4)));
+  bottom: calc(var(--sp-4) + env(safe-area-inset-bottom));
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  font-size: 2rem;
+  line-height: 1;
+  box-shadow: var(--shadow);
+}
+
+/* ---- Diálogos de formulario (<dialog class="sheet">): hoja inferior en móvil, centrado en escritorio ---- */
+dialog.sheet {
+  border: 0;
+  padding: 0;
+  width: min(520px, 100%);
+  max-height: 92dvh;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+dialog.sheet::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+/* Móvil: hoja inferior */
+@media (max-width: 600px) {
+  dialog.sheet {
+    margin: auto 0 0;
+    max-width: 100%;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+.sheet form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+}
+.sheet header,
+.sheet footer,
+.sheet .row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.sheet .row {
+  align-items: flex-end;
+}
+.sheet h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 1.15rem;
+}
+.sheet label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.sheet .grow {
+  flex: 1;
+  min-width: 0;
+}
+.sheet fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  /* por defecto min-width: min-content → las filas desplazables desbordaban el diálogo */
+  min-width: 0;
+}
+.sheet .hint {
+  margin: var(--sp-2) 0 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+.sheet legend {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+.sheet .link {
+  align-self: flex-start;
+  background: none;
+  border: 0;
+  color: var(--accent);
+  font-weight: 600;
+  padding: 0;
+}
+.sheet .link.muted {
+  color: var(--text-muted);
+}
+.sheet footer {
+  padding-top: var(--sp-2);
+}
+.sheet .spacer {
+  flex: 1;
+}
+.sheet fieldset .chip {
+  font-size: 0.9rem;
 }

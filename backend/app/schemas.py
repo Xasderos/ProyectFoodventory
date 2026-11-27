@@ -109,3 +109,44 @@ class PurchaseIn(BaseModel):
 class PurchaseOut(BaseModel):
     item: ItemRead | None  # producto actualizado (None si la entrada era texto libre)
     added: float  # cantidad sumada al inventario (para poder deshacer)
+
+
+# ---- Catálogo de productos ----
+
+
+class ProductBase(_Normalize):
+    name: str = Field(min_length=1, max_length=120)
+    quantity: float = Field(default=1, ge=0)
+    unit: Unit = Unit.unit
+    location: Location = Location.fridge
+    category: str | None = Field(default=None, max_length=60)
+    low_alert: LowAlert | None = 0
+    expiry_days: int | None = Field(default=None, ge=0, le=3650)
+
+
+class ProductCreate(ProductBase):
+    pass
+
+
+class ProductUpdate(_Normalize):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    quantity: float | None = Field(default=None, ge=0)
+    unit: Unit | None = None
+    location: Location | None = None
+    category: str | None = Field(default=None, max_length=60)
+    low_alert: LowAlert | None = None
+    expiry_days: int | None = Field(default=None, ge=0, le=3650)
+
+    @model_validator(mode="after")
+    def _required_not_null(self):
+        for f in ("name", "quantity", "unit", "location"):
+            if f in self.model_fields_set and getattr(self, f) is None:
+                raise ValueError(f"'{f}' no puede ser null")
+        return self
+
+
+class ProductRead(ProductBase):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    updated_at: datetime

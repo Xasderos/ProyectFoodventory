@@ -51,3 +51,19 @@ export interface AuthStatus {
   required: boolean;
   authenticated: boolean;
 }
+
+/** Modelo de producto del catálogo: propiedades por defecto al volver a añadirlo. */
+export interface ProductInput {
+  name: string;
+  quantity: number; // cantidad habitual al añadir
+  unit: Unit;
+  location: Location;
+  category: string | null;
+  low_alert: LowAlert | null;
+  expiry_days: number | null; // vida útil en días desde el alta; null = sin fecha
+}
+
+export interface Product extends ProductInput {
+  id: number;
+  updated_at: string;
+}

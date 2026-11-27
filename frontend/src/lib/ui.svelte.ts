@@ -1,7 +1,7 @@
 // Estado de interfaz que sobrevive al cambiar de vista (filtros) o entre sesiones (localStorage).
 import type { Location } from './types';
 
-export type View = 'inventory' | 'shopping';
+export type View = 'inventory' | 'shopping' | 'products';
 export type Tab = Location | 'all';
 
 const LAST_LOCATION_KEY = 'fv:lastLocation';
@@ -14,12 +14,17 @@ function readStorage(key: string): string | null {
   }
 }
 
+const VIEW_HASH: Record<string, View> = {
+  '#/compra': 'shopping',
+  '#/productos': 'products',
+};
+
 function viewFromHash(): View {
-  return location.hash === '#/compra' ? 'shopping' : 'inventory';
+  return VIEW_HASH[location.hash] ?? 'inventory';
 }
 
 class Ui {
-  /** Vista actual, sincronizada con la URL (#/ y #/compra) para que funcione "atrás". */
+  /** Vista actual, sincronizada con la URL (#/, #/compra, #/productos) para que funcione "atrás". */
   view = $state<View>(viewFromHash());
   tab = $state<Tab>('all');
   query = $state('');

@@ -4,6 +4,8 @@ import type {
   Item,
   ItemCreateInput,
   ItemInput,
+  Product,
+  ProductInput,
   PurchaseOut,
   ShoppingEntry,
   ShoppingInput,
@@ -66,6 +68,13 @@ export const api = {
   deleteShopping: (id: number) => request<void>(`/shopping/${id}`, { method: 'DELETE' }),
   purchase: (id: number, quantity?: number | null) =>
     request<PurchaseOut>(`/shopping/${id}/purchase`, json('POST', { quantity })),
+
+  // Catálogo de productos
+  listProducts: () => request<Product[]>('/products'),
+  createProduct: (data: ProductInput) => request<Product>('/products', json('POST', data)),
+  updateProduct: (id: number, data: Partial<ProductInput>) =>
+    request<Product>(`/products/${id}`, json('PATCH', data)),
+  deleteProduct: (id: number) => request<void>(`/products/${id}`, { method: 'DELETE' }),
 
   // Acceso
   authStatus: () => request<AuthStatus>('/auth/status'),

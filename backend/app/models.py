@@ -72,3 +72,28 @@ class ShoppingItem(Base):
     # True = creada automáticamente por "queda poco"; se retira sola si se repone el stock.
     auto: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class Product(Base):
+    """Catálogo persistente de productos ("modelos"): recuerda las propiedades de cada producto
+    aunque se borre del inventario, para precargarlas al volver a añadirlo. Se actualiza solo con
+    cada alta/edición de un Item (services/catalog.py) y también se edita a mano (/api/products)."""
+
+    __tablename__ = "products"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    # Clave única = nombre normalizado (casefold): "Leche" y "leche" son el mismo producto.
+    key: Mapped[str] = mapped_column(String(120), unique=True)
+    quantity: Mapped[float] = mapped_column(Float, default=1)  # cantidad habitual al añadir
+    unit: Mapped[Unit] = mapped_column(Enum(Unit, native_enum=False, length=10), default=Unit.unit)
+    location: Mapped[Location] = mapped_column(
+        Enum(Location, native_enum=False, length=20), default=Location.fridge
+    )
+    category: Mapped[str | None] = mapped_column(String(60))
+    low_alert: Mapped[int | None] = mapped_column(Integer)  # defecto 0 en schemas
+    # Vida útil: días desde el alta hasta la caducidad. None = sin fecha.
+    expiry_days: Mapped[int | None] = mapped_column(Integer)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, onupdate=_now
+    )

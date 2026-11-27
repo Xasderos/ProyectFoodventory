@@ -13,6 +13,7 @@
       Compra
       {#if shopping.entries.length}<span class="pill">{shopping.entries.length}</span>{/if}
     </a>
+    <a href="#/productos" aria-current={ui.view === 'products' ? 'page' : undefined}>Productos</a>
   </nav>
   {#if auth.required}
     <button class="logout" aria-label="Cerrar sesión" onclick={() => auth.logout()}>Salir</button>
@@ -44,6 +45,18 @@
   a[aria-current='page'] {
     color: var(--accent);
     border-bottom-color: var(--accent);
+  }
+  /* Móvil estrecho: tres secciones + logo + salir caben en 360px */
+  @media (max-width: 420px) {
+    .bar {
+      gap: var(--sp-2);
+    }
+    nav {
+      gap: var(--sp-3);
+    }
+    a {
+      font-size: 1rem;
+    }
   }
   .logout {
     border: 0;

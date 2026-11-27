@@ -2,7 +2,7 @@
 <script lang="ts">
   import { dragScroll, revealActive } from '../dragScroll';
   import { inventory } from '../inventory.svelte';
-  import { LOCATIONS } from '../labels';
+  import { LOCATIONS, norm } from '../labels';
   import type { Item } from '../types';
   import { ui, type Tab } from '../ui.svelte';
   import ItemCard from './ItemCard.svelte';
@@ -17,13 +17,6 @@
     void ui.tab;
     if (tabsEl) requestAnimationFrame(() => revealActive(tabsEl));
   });
-
-  // Búsqueda insensible a mayúsculas y tildes ("platano" encuentra "Plátano").
-  const norm = (s: string) =>
-    s
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase();
 
   // Orden: caduca antes primero, sin fecha al final, luego alfabético (igual que el backend).
   const byExpiryThenName = (a: Item, b: Item) =>
@@ -117,6 +110,7 @@
         <ItemCard {item} showLocation={ui.tab === 'all'} onedit={() => dialog.open(item)} />
       {/each}
     </ul>
+    <p class="hint">Desliza ← para añadir a la compra · → para eliminar</p>
   {/if}
 </main>
 
@@ -133,15 +127,9 @@
     font-weight: 500;
     margin-left: 2px;
   }
-  .fab {
-    position: fixed;
-    right: max(var(--sp-4), calc((100vw - var(--max-w)) / 2 + var(--sp-4)));
-    bottom: calc(var(--sp-4) + env(safe-area-inset-bottom));
-    width: 60px;
-    height: 60px;
-    border-radius: 50%;
-    font-size: 2rem;
-    line-height: 1;
-    box-shadow: var(--shadow);
+  .hint {
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 0.8rem;
   }
 </style>
