@@ -60,6 +60,13 @@ class ItemUpdate(_Normalize):
         return self
 
 
+class ExpiredResolve(BaseModel):
+    """Aviso «Caducado»: keep=True «sigue bueno» (recupera la cantidad y quita la fecha);
+    keep=False «tirado» (solo quita el aviso; el lote queda agotado en el histórico)."""
+
+    keep: bool = False
+
+
 class QuantityAdjust(BaseModel):
     """Ajuste relativo (+1 / -1 ...) para los botones rápidos. La cantidad nunca baja de 0."""
 
@@ -72,6 +79,7 @@ class ItemRead(ItemBase):
     id: int
     full_quantity: float
     added_on: date  # fecha de compra del lote (varios Items con el mismo nombre = lotes)
+    expired_qty: float | None = None  # != None: dado por agotado al caducar (aviso «Caducado»)
     created_at: datetime
     updated_at: datetime
 
@@ -109,9 +117,14 @@ class PurchaseIn(BaseModel):
 
 
 class PurchaseOut(BaseModel):
+    entry: ShoppingRead  # la entrada tal como estaba (para deshacer)
     item: ItemRead | None  # producto actualizado (None si la entrada era texto libre)
     added: float  # cantidad añadida al inventario (para poder deshacer)
     created: bool = False  # True = se creó un lote nuevo (deshacer = borrarlo)
+
+
+class PurchaseAllOut(BaseModel):
+    results: list[PurchaseOut]
 
 
 # ---- Catálogo de productos ----
@@ -153,3 +166,18 @@ class ProductRead(ProductBase):
 
     id: int
     updated_at: datetime
+
+
+# ---- Tickets ----
+
+
+class ReceiptLine(BaseModel):
+    name: str
+    quantity: float | None
+    unit: Unit | None
+    raw: str  # línea original del OCR (para revisar)
+
+
+class ReceiptOut(BaseModel):
+    lines: list[ReceiptLine]
+    text: str  # texto completo del OCR

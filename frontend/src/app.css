@@ -307,11 +307,31 @@ main {
   margin: 0;
 }
 
-/* Botón flotante de alta */
-.fab {
+/* Botón flotante de alta. Suelto (.fab) o en grupo (.fabs: 🧾 🎤 + en fila, el principal al final) */
+.fab,
+.fabs {
   position: fixed;
   right: max(var(--sp-4), calc((100vw - var(--max-w)) / 2 + var(--sp-4)));
   bottom: calc(var(--sp-4) + env(safe-area-inset-bottom));
+}
+.fabs {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.fabs .fab {
+  position: static;
+}
+.fabs .mini {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 1.3rem;
+  box-shadow: var(--shadow);
+}
+.fab {
   width: 60px;
   height: 60px;
   border-radius: 50%;
@@ -413,4 +433,16 @@ dialog.sheet::backdrop {
 }
 .sheet fieldset .chip {
   font-size: 0.9rem;
+}
+
+/* Latido para avisos que no deben pasar desapercibidos (caducados) */
+@keyframes pulse {
+  50% {
+    transform: scale(1.12);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+  }
 }

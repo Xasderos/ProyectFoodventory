@@ -45,7 +45,12 @@
     nested?: boolean;
   } = $props();
 
-  const expiry = $derived(expiryInfo(item.expiry_date));
+  // Un lote ya gastado no avisa de caducidad (salvo el aviso «Caducado» del servidor).
+  const expiry = $derived(
+    item.quantity > 0 || item.expired_qty !== null || group
+      ? expiryInfo(item.expiry_date)
+      : expiryInfo(null),
+  );
   const step = $derived(STEP[item.unit]);
   const lots = $derived(inventory.lotsOf(item));
   const low = $derived(isLow(lots)); // por producto: suma todos sus lotes
@@ -59,6 +64,7 @@
   );
   const big = $derived(step * LONG_PRESS_FACTOR);
   const shown = $derived(group ?? [item]); // lotes que suma esta tarjeta
+  const flagged = $derived(shown.some((l) => l.expired_qty !== null)); // aviso «Caducado»
   const qty = $derived(+shown.reduce((s, l) => s + l.quantity, 0).toFixed(3));
   const pct = $derived(
     stockPercent({ quantity: qty, full_quantity: shown.reduce((s, l) => s + l.full_quantity, 0) }),
@@ -134,7 +140,12 @@
   }
 </script>
 
-<li class="swipe" class:nested bind:clientWidth={width}>
+<li
+  class="swipe"
+  class:nested
+  data-key={nested ? undefined : productKey(item.name)}
+  bind:clientWidth={width}
+>
   {#if dir}
     <div class="under {dir}" class:armed={armed || confirming}>
       {#if confirming}
@@ -202,7 +213,10 @@
             class="badge lot"
             title="Lote comprado o añadido el {shortDate(item.added_on)}">📅 {shortDate(item.added_on)}</span
           >{/if}
-        {#if expiry.text}<span class="badge {expiry.state}">{expiry.text}</span>{/if}
+        {#if flagged}<span class="badge expired">⚠️ Caducado</span>{/if}
+        {#if expiry.text && item.expired_qty === null}<span class="badge {expiry.state}"
+            >{expiry.text}</span
+          >{/if}
         {#if lowText}<span class="badge low">{lowText}</span>{/if}
         {#if inList && !nested}<span title="En la lista de la compra">🛒</span>{/if}
       </span>

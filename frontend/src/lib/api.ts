@@ -7,6 +7,7 @@ import type {
   Product,
   ProductInput,
   PurchaseOut,
+  ReceiptOut,
   ShoppingEntry,
   ShoppingInput,
 } from './types';
@@ -28,7 +29,7 @@ export const setUnauthorizedHandler = (fn: () => void) => (onUnauthorized = fn);
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`/api${path}`, {
     ...init,
-    headers: { 'Content-Type': 'application/json', ...init.headers },
+    headers: { 'Content-Type': 'application/json', ...(init.headers as Record<string, string>) },
   });
   if (!res.ok) {
     let msg = `Error ${res.status}`;
@@ -59,6 +60,8 @@ export const api = {
   adjustItem: (id: number, delta: number) =>
     request<Item>(`/items/${id}/adjust`, json('POST', { delta })),
   deleteItem: (id: number) => request<void>(`/items/${id}`, { method: 'DELETE' }),
+  resolveExpired: (id: number, keep: boolean) =>
+    request<Item>(`/items/${id}/resolve-expired`, json('POST', { keep })),
 
   // Lista de la compra
   listShopping: () => request<ShoppingEntry[]>('/shopping'),
@@ -68,6 +71,16 @@ export const api = {
   deleteShopping: (id: number) => request<void>(`/shopping/${id}`, { method: 'DELETE' }),
   purchase: (id: number, quantity?: number | null) =>
     request<PurchaseOut>(`/shopping/${id}/purchase`, json('POST', { quantity })),
+  purchaseAll: () =>
+    request<{ results: PurchaseOut[] }>('/shopping/purchase-all', { method: 'POST' }),
+
+  // Tickets (OCR en el servidor): el cuerpo es la imagen tal cual
+  scanReceipt: (image: Blob) =>
+    request<ReceiptOut>('/receipts/scan', {
+      method: 'POST',
+      body: image,
+      headers: { 'Content-Type': image.type || 'image/jpeg' },
+    }),
 
   // Catálogo de productos
   listProducts: () => request<Product[]>('/products'),

@@ -28,6 +28,8 @@ class Settings(BaseSettings):
 
     # Zona horaria de "hoy" (fecha de compra de los lotes, caducidades calculadas en servidor).
     timezone: str = "Europe/Madrid"
+    # Idioma(s) de Tesseract para leer tickets (paquete tesseract-ocr-<lang> en la imagen).
+    ocr_lang: str = "spa"
 
 
 settings = Settings()

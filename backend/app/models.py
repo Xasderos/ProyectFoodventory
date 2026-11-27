@@ -52,6 +52,9 @@ class Item(Base):
     notes: Mapped[str | None] = mapped_column(Text)
     # Fecha de compra/alta del lote. Varios Items con el mismo nombre = lotes del mismo producto.
     added_on: Mapped[date] = mapped_column(Date, default=today)
+    # Cantidad que tenía al darse por agotado por caducidad (services/shopping.expire_lots).
+    # Mientras no sea None se muestra el aviso «Caducado»; se limpia al tocar la cantidad.
+    expired_qty: Mapped[float | None] = mapped_column(Float)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_now, onupdate=_now

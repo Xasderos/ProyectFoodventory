@@ -1,0 +1,173 @@
+// Alta semiautomática (voz y tickets). Las filas ya revisadas por el usuario se convierten en
+// operaciones normales de la API, con un único «Deshacer» para todo el lote:
+// - Al inventario: si el producto está en la compra vinculado → se marca comprado (como deslizar en
+//   la lista: lote nuevo o repone); si no → lote nuevo con los datos del catálogo. Una entrada de
+//   texto libre con ese nombre se quita de la lista (ya está comprado).
+// - A la compra: alta por nombre (el backend la vincula si existe el producto).
+import { api } from './api';
+import { catalog } from './catalog.svelte';
+import { inventory } from './inventory.svelte';
+import { isoInDays, plural, productKey } from './labels';
+import { convert, matchExact, matchFuzzy, type ParsedRow } from './parse';
+import { shopping } from './shopping.svelte';
+import { toast } from './toast.svelte';
+import type { Item, Location, Product, ShoppingEntry, Unit } from './types';
+
+export interface Resolved {
+  name: string; // nombre final (el del catálogo/inventario si coincide)
+  quantity: number;
+  unit: Unit;
+  product?: Product;
+  lots: Item[];
+  entry?: ShoppingEntry; // ya en la lista de la compra
+}
+
+/** Fila → producto concreto. La cantidad dicha se pasa a la unidad del producto (g↔kg, ml↔l);
+ * «2 botes» de algo que va en l/kg = 2 × su cantidad habitual. Sin cantidad = la habitual (o 1). */
+export function resolve(row: ParsedRow): Resolved {
+  const product = matchExact(row.name, catalog.products);
+  // Sin catálogo, vale un producto del inventario con nombre parecido («huevos» → «Huevo»).
+  const known =
+    product ??
+    matchExact(
+      row.name,
+      [...inventory.lots.values()].map((l) => l[0]),
+    );
+  const lots = known ? inventory.lotsOf(known) : [];
+  const last = lots[lots.length - 1];
+  const name = product?.name ?? last?.name ?? row.name;
+  const base: Unit | null = last?.unit ?? product?.unit ?? null;
+  const usual = product?.quantity ?? last?.full_quantity ?? null;
+  const said: Unit = row.unit ?? 'unit';
+  let quantity = row.quantity ?? usual ?? 1;
+  let unit: Unit = base ?? said;
+  if (row.quantity !== null && base) {
+    const c = convert(row.quantity, said, base);
+    if (c !== null) quantity = c;
+    else if (said === 'unit' && usual) quantity = +(row.quantity * usual).toFixed(3);
+    else unit = said; // unidades incompatibles: se respeta lo dicho
+  }
+  return { name, quantity, unit, product, lots, entry: shopping.byKey.get(productKey(name)) };
+}
+
+/** Líneas del ticket → filas, con el nombre del catálogo si se parece («LECHE ENTERA SEMI»). */
+export function ticketRows(lines: ParsedRow[]): ParsedRow[] {
+  return lines.map((l) => ({ ...l, name: matchFuzzy(l.name, catalog.products)?.name ?? l.name }));
+}
+
+type Undo = () => Promise<unknown>;
+
+class Ingest {
+  /** Foto del ticket → filas interpretadas (y el texto del OCR para revisar). */
+  async scan(file: File): Promise<{ rows: ParsedRow[]; text: string }> {
+    const out = await api.scanReceipt(await prepareImage(file));
+    return { rows: ticketRows(out.lines), text: out.text };
+  }
+
+  async toInventory(rows: ParsedRow[], location: Location) {
+    const undo: Undo[] = [];
+    let bought = 0;
+    let failed = 0;
+    const used = new Set<number>(); // entradas ya tachadas en esta tanda (mismo producto 2 veces)
+    for (const row of rows) {
+      const r = resolve(row);
+      if (r.entry && used.has(r.entry.id)) r.entry = undefined;
+      if (r.entry) used.add(r.entry.id);
+      try {
+        if (r.entry?.item_id != null && r.lots.length) {
+          const out = await api.purchase(r.entry.id, r.quantity);
+          undo.push(() => shopping.undoPurchase(out, false));
+          bought++;
+          continue;
+        }
+        const p = r.product;
+        const last = r.lots[r.lots.length - 1];
+        const item = await api.createItem({
+          name: r.name,
+          quantity: r.quantity,
+          unit: r.unit,
+          location: p?.location ?? last?.location ?? location,
+          category: p?.category ?? last?.category ?? null,
+          expiry_date: p?.expiry_days != null ? isoInDays(p.expiry_days) : null,
+          low_alert: p ? p.low_alert : (last?.low_alert ?? 0),
+          notes: null,
+        });
+        undo.push(() => api.deleteItem(item.id));
+        if (r.entry) {
+          const e = r.entry; // texto libre: ya está comprado
+          await api.deleteShopping(e.id);
+          undo.push(() => api.addShopping({ name: e.name, quantity: e.quantity }));
+          bought++;
+        }
+      } catch {
+        failed++;
+      }
+    }
+    await this.finish(undo, rows.length - failed, failed, 'al inventario', bought);
+  }
+
+  async toShopping(rows: ParsedRow[]) {
+    const undo: Undo[] = [];
+    let failed = 0;
+    for (const row of rows) {
+      const r = resolve(row);
+      const prev = r.entry;
+      if (prev && row.quantity === null) continue; // ya está y no se ha dicho cantidad
+      try {
+        const entry = await api.addShopping({
+          name: r.name,
+          quantity: row.quantity !== null && r.lots.length ? r.quantity : undefined,
+        });
+        if (!prev) undo.push(() => api.deleteShopping(entry.id));
+        else if (prev.quantity !== null) {
+          const q = prev.quantity;
+          undo.push(() => api.updateShopping(prev.id, q));
+        }
+      } catch {
+        failed++;
+      }
+    }
+    await this.finish(undo, rows.length - failed, failed, 'a la compra');
+  }
+
+  private async finish(undo: Undo[], ok: number, failed: number, where: string, bought = 0) {
+    await Promise.all([inventory.refresh(), shopping.load(), catalog.load()]);
+    const msg =
+      `${plural(ok, 'producto añadido', 'productos añadidos')} ${where}` +
+      (bought ? ` · ${bought} tachados de la lista` : '') +
+      (failed ? ` · ${failed} con error` : '');
+    toast.show(
+      msg,
+      undo.length
+        ? {
+            label: 'Deshacer',
+            run: async () => {
+              for (const u of [...undo].reverse()) await u().catch(() => {});
+              await Promise.all([inventory.refresh(), shopping.load()]);
+            },
+          }
+        : null,
+      8000,
+    );
+  }
+}
+
+export const ingest = new Ingest();
+
+/** Foto → JPEG en escala de grises con contraste, como mucho 3000 px (OCR mejor y subida ligera). */
+async function prepareImage(file: File): Promise<Blob> {
+  try {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, 3000 / Math.max(bmp.width, bmp.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bmp.width * k);
+    canvas.height = Math.round(bmp.height * k);
+    const ctx = canvas.getContext('2d')!;
+    ctx.filter = 'grayscale(1) contrast(1.4)';
+    ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/jpeg', 0.88));
+    return blob ?? file;
+  } catch {
+    return file; // formato que el navegador no decodifica (p. ej. HEIC): se envía tal cual
+  }
+}

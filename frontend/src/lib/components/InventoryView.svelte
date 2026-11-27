@@ -1,21 +1,49 @@
-<!-- Vista Inventario: buscador + pestañas de ubicación + lista + botón flotante de alta. -->
+<!-- Vista Inventario: buscador + pestañas de ubicación + caducados (aviso fijo arriba) + lista +
+     botones flotantes: 🧾 ticket · 🎤 dictar · + alta manual. -->
 <script lang="ts">
   import { dragScroll, revealActive } from '../dragScroll';
   import { inventory } from '../inventory.svelte';
-  import { consumeOrder, LOCATIONS, norm, productKey } from '../labels';
+  import { tick } from 'svelte';
+  import {
+    consumeOrder,
+    formatQty,
+    LOCATIONS,
+    norm,
+    productKey,
+    shortDate,
+    unitLabel,
+  } from '../labels';
   import type { Item } from '../types';
   import { ui, type Tab } from '../ui.svelte';
   import ItemCard from './ItemCard.svelte';
+  import IngestDialog from './IngestDialog.svelte';
   import ItemDialog from './ItemDialog.svelte';
   import NavBar from './NavBar.svelte';
 
   let dialog: ItemDialog;
+  let ingestDialog: IngestDialog;
   let tabsEl: HTMLElement;
 
   // La pestaña activa siempre visible dentro de la fila desplazable.
   $effect(() => {
     void ui.tab;
     if (tabsEl) requestAnimationFrame(() => revealActive(tabsEl));
+  });
+
+  // Desde el resumen de avisos: desplazar hasta la tarjeta y resaltarla.
+  $effect(() => {
+    const sel = ui.focus;
+    if (!sel || inventory.loading) return;
+    tick().then(() => {
+      const el = document.querySelector<HTMLElement>(sel);
+      ui.focus = null;
+      if (!el) return;
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.animate(
+        [{ outline: '3px solid var(--accent)', outlineOffset: '2px' }, { outline: '3px solid transparent' }],
+        { duration: 1600, easing: 'ease-in' },
+      );
+    });
   });
 
   type Group = { key: string; lots: Item[]; head: Item };
@@ -101,6 +129,31 @@
 </header>
 
 <main>
+  {#if inventory.expired.length}
+    <!-- Caducados: el servidor los ha dado por agotados; aviso que no se puede pasar por alto. -->
+    <ul class="list expired" aria-label="Caducados">
+      {#each inventory.expired as lot (lot.id)}
+        <li id="expired-{lot.id}" role="alert">
+          <span class="icon" aria-hidden="true">⚠️</span>
+          <div class="msg">
+            <strong>CADUCADO · {lot.name}</strong>
+            <small
+              >Caducó el {shortDate(lot.expiry_date!)}. Se ha dado por agotado (había {formatQty(
+                lot.expired_qty!,
+              )}
+              {unitLabel(lot.unit)}).</small
+            >
+          </div>
+          <div class="actions">
+            <button onclick={() => inventory.resolveExpired(lot, false)}>🗑️ Tirado</button>
+            <button class="keep" onclick={() => inventory.resolveExpired(lot, true)}
+              >Sigue bueno</button
+            >
+          </div>
+        </li>
+      {/each}
+    </ul>
+  {/if}
   {#if inventory.loading && inventory.items.length === 0}
     <p class="state">Cargando…</p>
   {:else if inventory.error}
@@ -152,11 +205,70 @@
   {/if}
 </main>
 
-<button class="fab primary" aria-label="Añadir producto (n)" onclick={openNew}>+</button>
+<div class="fabs">
+  <button
+    class="mini"
+    aria-label="Leer un ticket de la compra"
+    title="Ticket de la compra"
+    onclick={() => ingestDialog.openTicket('inventory')}>🧾</button
+  >
+  <button
+    class="mini"
+    aria-label="Añadir por voz"
+    title="Añadir por voz"
+    onclick={() => ingestDialog.openVoice('inventory')}>🎤</button
+  >
+  <button class="fab primary" aria-label="Añadir producto (n)" onclick={openNew}>+</button>
+</div>
 
 <ItemDialog bind:this={dialog} />
+<IngestDialog bind:this={ingestDialog} />
 
 <style>
+  .expired {
+    margin-bottom: var(--sp-3);
+  }
+  .expired li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-2) var(--sp-3);
+    padding: var(--sp-3);
+    border-radius: var(--radius);
+    background: var(--exp-red);
+    color: var(--surface);
+    box-shadow: 0 0 0 3px var(--exp-red-bg);
+  }
+  .expired .icon {
+    font-size: 1.6rem;
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+  .expired .msg {
+    flex: 1;
+    min-width: 12em;
+    display: grid;
+  }
+  .expired strong {
+    letter-spacing: 0.02em;
+  }
+  .expired .actions {
+    display: flex;
+    gap: var(--sp-2);
+    margin-left: auto;
+  }
+  .expired button {
+    min-height: 40px;
+    padding: 0 var(--sp-3);
+    border-radius: var(--radius);
+    border: 2px solid var(--surface);
+    background: transparent;
+    color: var(--surface);
+    font-weight: 700;
+  }
+  .expired button.keep {
+    background: var(--surface);
+    color: var(--exp-red);
+  }
   .tabs {
     padding-block: 2px; /* deja ver el anillo de foco */
   }

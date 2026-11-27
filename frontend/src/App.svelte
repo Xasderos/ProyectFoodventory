@@ -21,7 +21,16 @@
       catalog.load();
     }
   });
+
+  // Al volver a la app (pestaña/PWA en segundo plano): datos frescos tras un rato (otros
+  // dispositivos; lo caducado desde la última carga pasa a «Caducado»).
+  function onVisible() {
+    if (document.visibilityState === 'visible' && auth.ready && inventory.refreshIfStale())
+      shopping.load();
+  }
 </script>
+
+<svelte:document onvisibilitychange={onVisible} />
 
 {#if !auth.checked}
   <p class="state">Cargando…</p>

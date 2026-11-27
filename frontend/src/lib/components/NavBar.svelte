@@ -1,8 +1,13 @@
 <!-- Navegación principal (enlaces hash → el botón "atrás" funciona). Va dentro del .top de cada vista. -->
 <script lang="ts">
+  import { alerts } from '../alerts.svelte';
   import { auth } from '../auth.svelte';
   import { shopping } from '../shopping.svelte';
   import { ui } from '../ui.svelte';
+  import AlertsDialog from './AlertsDialog.svelte';
+
+  let alertsDialog: AlertsDialog;
+  const n = $derived(alerts.list.length);
 </script>
 
 <div class="bar">
@@ -15,10 +20,21 @@
     </a>
     <a href="#/productos" aria-current={ui.view === 'products' ? 'page' : undefined}>Productos</a>
   </nav>
+  <button
+    class="bell lvl-{alerts.top}"
+    aria-label={n ? `${n} avisos` : 'Sin avisos'}
+    title="Avisos"
+    onclick={() => alertsDialog.open()}
+  >
+    <span aria-hidden="true">🔔</span>
+    {#if n}<span class="pill">{n}</span>{/if}
+  </button>
   {#if auth.required}
     <button class="logout" aria-label="Cerrar sesión" onclick={() => auth.logout()}>Salir</button>
   {/if}
 </div>
+
+<AlertsDialog bind:this={alertsDialog} />
 
 <style>
   .bar {
@@ -57,6 +73,46 @@
     a {
       font-size: 1rem;
     }
+    img {
+      display: none; /* deja sitio a la campana */
+    }
+  }
+  .bell {
+    position: relative;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    font-size: 1.2rem;
+  }
+  .bell .pill {
+    position: absolute;
+    top: -2px;
+    right: -6px;
+  }
+  /* Color de la cifra = aviso más grave */
+  .bell.lvl-expired .pill,
+  .bell.lvl-red .pill {
+    background: var(--exp-red);
+    color: var(--surface);
+  }
+  .bell.lvl-expired .pill {
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+  .bell.lvl-orange .pill {
+    background: var(--exp-orange);
+    color: var(--surface);
+  }
+  .bell.lvl-yellow .pill {
+    background: var(--exp-yellow-bg);
+    color: var(--exp-yellow);
+  }
+  .bell.lvl-empty .pill,
+  .bell.lvl-low .pill {
+    background: var(--info);
+    color: var(--surface);
   }
   .logout {
     border: 0;

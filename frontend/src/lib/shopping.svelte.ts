@@ -2,9 +2,9 @@
 // aplica el backend; aquí solo recargamos tras cualquier cambio del inventario (inventory.svelte.ts).
 import { api } from './api';
 import { inventory } from './inventory.svelte';
-import { formatQty, productKey, unitLabel } from './labels';
+import { formatQty, plural, productKey, unitLabel } from './labels';
 import { toast } from './toast.svelte';
-import type { Item, ShoppingEntry } from './types';
+import type { Item, PurchaseOut, ShoppingEntry } from './types';
 
 class Shopping {
   entries = $state<ShoppingEntry[]>([]);
@@ -102,16 +102,46 @@ class Shopping {
       item && added
         ? `${item.name}: +${formatQty(added)} ${unitLabel(item.unit)} ${created ? '(lote nuevo)' : 'al inventario'}`
         : `«${entry.name}» comprado`;
-    toast.show(msg, {
-      label: 'Deshacer',
-      run: async () => {
-        if (item && created) {
-          await api.deleteItem(item.id);
-          inventory.drop(item.id);
-        } else if (item && added) inventory.replace(await api.adjustItem(item.id, -added));
-        await this.restore(entry);
+    toast.show(msg, { label: 'Deshacer', run: () => this.undoPurchase(out) });
+  }
+
+  /** «Comprar todo» (al volver del súper): todo de una vez en el servidor, un solo Deshacer. */
+  async purchaseAll() {
+    const before = this.entries;
+    this.entries = [];
+    let results: PurchaseOut[];
+    try {
+      ({ results } = await api.purchaseAll());
+    } catch (e) {
+      this.entries = before;
+      toast.show(`No se pudo marcar: ${(e as Error).message}`);
+      return;
+    }
+    for (const { item } of results) if (item) inventory.replace(item);
+    await this.load();
+    const n = results.filter((r) => r.added).length;
+    toast.show(
+      `${plural(results.length, 'producto comprado', 'productos comprados')}` +
+        (n ? ` · ${n} al inventario` : ''),
+      {
+        label: 'Deshacer',
+        run: async () => {
+          for (const r of [...results].reverse()) await this.undoPurchase(r, false);
+          await this.load();
+        },
       },
-    });
+      8000,
+    );
+  }
+
+  /** Deshace una compra: quita el lote nuevo (o lo añadido) y vuelve a poner la entrada. */
+  async undoPurchase({ entry, item, added, created }: PurchaseOut, reload = true) {
+    if (item && created) {
+      await api.deleteItem(item.id);
+      inventory.drop(item.id);
+    } else if (item && added) inventory.replace(await api.adjustItem(item.id, -added));
+    await api.addShopping({ name: entry.name, item_id: entry.item_id, quantity: entry.quantity });
+    if (reload) await this.load();
   }
 
   private async restore(entry: ShoppingEntry) {

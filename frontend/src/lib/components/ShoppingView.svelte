@@ -3,16 +3,21 @@
   - Arriba: campo para añadir (autocompleta con el inventario; si coincide, queda vinculado).
   - Deslizar ← = comprado (si está vinculado suma la cantidad al inventario) · → = quitar. Con Deshacer.
   - Los productos con "queda poco" aparecen solos (los añade el backend).
+  - 🎤 dictar varios productos · 🧾 ticket (lo comprado entra al inventario y se tacha) ·
+    «Comprar todo» al volver del súper (un solo Deshacer).
 -->
 <script lang="ts">
   import { inventory } from '../inventory.svelte';
   import { shopping } from '../shopping.svelte';
   import { toast } from '../toast.svelte';
+  import { plural } from '../labels';
+  import IngestDialog from './IngestDialog.svelte';
   import NavBar from './NavBar.svelte';
   import ShoppingRow from './ShoppingRow.svelte';
 
   let name = $state('');
   let busy = $state(false);
+  let ingestDialog: IngestDialog;
 
   // Sugerencias del campo: productos del inventario que aún no están en la lista. Un nombre por
   // producto (los lotes comparten nombre: repetirlo rompía el {#each} con clave).
@@ -55,6 +60,13 @@
       enterkeyhint="done"
       maxlength="120"
     />
+    <button
+      type="button"
+      class="ghost mic"
+      aria-label="Añadir por voz"
+      title="Añadir por voz"
+      onclick={() => ingestDialog.openVoice('shopping')}>🎤</button
+    >
     <button class="primary" disabled={busy || !name.trim()} aria-label="Añadir">+</button>
   </form>
   <datalist id="shopping-suggestions">
@@ -71,6 +83,15 @@
       <small>Los productos con aviso «queda poco» aparecerán aquí solos.</small>
     </div>
   {:else}
+    <div class="bar">
+      <span>{plural(sorted.length, 'producto', 'productos')}</span>
+      <button
+        class="ghost"
+        title="Lo que reconozca entra al inventario y se tacha de la lista"
+        onclick={() => ingestDialog.openTicket('inventory')}>🧾 Ticket</button
+      >
+      <button class="primary" onclick={() => shopping.purchaseAll()}>✓ Comprar todo</button>
+    </div>
     <ul class="list">
       {#each sorted as entry (entry.id)}
         <ShoppingRow {entry} />
@@ -80,7 +101,27 @@
   {/if}
 </main>
 
+<IngestDialog bind:this={ingestDialog} />
+
 <style>
+  .bar {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    margin-bottom: var(--sp-3);
+  }
+  .bar span {
+    flex: 1;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+  }
+  .bar button {
+    min-height: 40px;
+    padding: 0 var(--sp-3);
+  }
+  .add .mic {
+    font-size: 1.2rem;
+  }
   .add {
     display: flex;
     gap: var(--sp-2);

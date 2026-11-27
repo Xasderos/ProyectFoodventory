@@ -1,0 +1,65 @@
+// Resumen de avisos del inventario (campana de la navegación), uno por producto con su aviso más
+// urgente. Prioridad: caducado > caduca ≤1 día > ≤3 días > agotado > ≤7 días > queda poco.
+import { inventory } from './inventory.svelte';
+import { consumeOrder, expiryInfo, isLow, shortDate } from './labels';
+import { shopping } from './shopping.svelte';
+import type { Item } from './types';
+
+export type AlertLevel = 'expired' | 'red' | 'orange' | 'empty' | 'yellow' | 'low';
+
+export const ALERT_ORDER: AlertLevel[] = ['expired', 'red', 'orange', 'empty', 'yellow', 'low'];
+
+export interface Alert {
+  key: string; // clave de producto
+  name: string;
+  level: AlertLevel;
+  text: string;
+  more: string[]; // otros avisos del mismo producto
+  inList: boolean;
+  expiredLot?: Item; // lote marcado como caducado (para ir a su aviso)
+}
+
+class Alerts {
+  list = $derived.by(() => {
+    const out: Alert[] = [];
+    for (const [key, lots] of inventory.lots) {
+      const name = lots[lots.length - 1].name;
+      const found: { level: AlertLevel; text: string }[] = [];
+      const flagged = lots.find((l) => l.expired_qty !== null);
+      if (flagged)
+        found.push({
+          level: 'expired',
+          text: `Caducado el ${shortDate(flagged.expiry_date!)}`,
+        });
+      const next = consumeOrder(lots.filter((l) => l.quantity > 0))[0];
+      const e = next && expiryInfo(next.expiry_date);
+      if (e && ['expired', 'red', 'orange', 'yellow'].includes(e.state))
+        found.push({ level: e.state as AlertLevel, text: e.text });
+      if (isLow(lots)) {
+        const empty = lots.every((l) => l.quantity <= 0);
+        found.push({ level: empty ? 'empty' : 'low', text: empty ? 'Agotado' : 'Queda poco' });
+      }
+      if (!found.length) continue;
+      found.sort((a, b) => ALERT_ORDER.indexOf(a.level) - ALERT_ORDER.indexOf(b.level));
+      out.push({
+        key,
+        name,
+        level: found[0].level,
+        text: found[0].text,
+        more: found.slice(1).map((f) => f.text),
+        inList: shopping.byKey.has(key),
+        expiredLot: flagged,
+      });
+    }
+    return out.sort(
+      (a, b) =>
+        ALERT_ORDER.indexOf(a.level) - ALERT_ORDER.indexOf(b.level) ||
+        a.name.localeCompare(b.name, 'es'),
+    );
+  });
+
+  /** Nivel más grave (color de la campana). */
+  top = $derived(this.list[0]?.level ?? null);
+}
+
+export const alerts = new Alerts();

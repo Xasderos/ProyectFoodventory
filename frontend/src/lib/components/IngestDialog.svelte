@@ -1,0 +1,413 @@
+<!--
+  Alta semiautomática, con revisión antes de añadir nada:
+  - Voz (openVoice): reconocimiento del navegador si existe y la página es segura (HTTPS/localhost);
+    si no, un campo de texto donde usar el micrófono del teclado del móvil (o escribir
+    «2 l de leche, pan y 6 huevos»). El texto manda: la vista previa se recalcula al editarlo.
+  - Ticket (openTicket): foto → OCR en el servidor → filas editables (incluir, nombre, cantidad).
+  Destino: inventario (lo que esté en la lista de la compra se tacha) o lista de la compra.
+-->
+<script lang="ts">
+  import { ingest, resolve } from '../ingest.svelte';
+  import { formatQty, unitLabel, UNITS } from '../labels';
+  import { matchExact, parseSpoken, type ParsedRow } from '../parse';
+  import { catalog } from '../catalog.svelte';
+  import { ui } from '../ui.svelte';
+  import type { Location, Unit } from '../types';
+  import LocationPicker from './LocationPicker.svelte';
+
+  type Target = 'inventory' | 'shopping';
+  type Row = ParsedRow & { on: boolean; raw?: string };
+
+  // Web Speech API (Chrome/Edge/Safari; no Firefox). Solo en contexto seguro.
+  type Rec = {
+    lang: string;
+    interimResults: boolean;
+    continuous: boolean;
+    start(): void;
+    stop(): void;
+    onresult: (e: {
+      resultIndex: number;
+      results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }>;
+    }) => void;
+    onend: () => void;
+    onerror: (e: { error: string }) => void;
+  };
+  const w = window as unknown as Record<string, (new () => Rec) | undefined>;
+  const SR = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+
+  let dialog: HTMLDialogElement;
+  let fileInput: HTMLInputElement;
+  let textArea = $state<HTMLTextAreaElement>();
+
+  let mode = $state<'voice' | 'ticket'>('voice');
+  let target = $state<Target>('inventory');
+  let location = $state<Location>('fridge');
+  let text = $state('');
+  let interim = $state('');
+  let canListen = $state(!!SR && window.isSecureContext);
+  let listening = $state(false);
+  let rec: Rec | null = null;
+  let ticketRows = $state<Row[]>([]);
+  let ocrText = $state('');
+  let reading = $state(false);
+  let error = $state<string | null>(null);
+  let busy = $state(false);
+
+  const rows = $derived<Row[]>(
+    mode === 'voice'
+      ? parseSpoken(`${text} ${interim}`).map((r) => ({ ...r, on: true }))
+      : ticketRows,
+  );
+  const chosen = $derived(rows.filter((r) => r.on && r.name.trim()));
+  // Ubicación solo hace falta para productos que no están ni en el catálogo ni en casa.
+  const needsLocation = $derived(
+    target === 'inventory' && chosen.some((r) => !resolve(r).product && !resolve(r).lots.length),
+  );
+
+  function reset(t: Target) {
+    target = t;
+    location = ui.tab === 'all' ? ui.lastLocation : ui.tab;
+    text = interim = ocrText = '';
+    ticketRows = [];
+    error = null;
+    busy = reading = false;
+  }
+
+  // ---- API pública (bind:this) ----
+  export function openVoice(t: Target) {
+    reset(t);
+    mode = 'voice';
+    dialog.showModal();
+    if (canListen) listen();
+    else requestAnimationFrame(() => textArea?.focus()); // teclado con su micrófono
+  }
+
+  /** Abre el selector de foto (cámara o galería); el diálogo se abre al elegirla. */
+  export function openTicket(t: Target) {
+    reset(t);
+    fileInput.value = '';
+    fileInput.click();
+  }
+
+  async function onFile() {
+    const file = fileInput.files?.[0];
+    if (!file) return;
+    mode = 'ticket';
+    reading = true;
+    dialog.showModal();
+    try {
+      const out = await ingest.scan(file);
+      ticketRows = out.rows.map((r) => ({ ...r, on: true }));
+      ocrText = out.text;
+      if (!out.rows.length) error = 'No he reconocido productos en el ticket. Prueba con otra foto (recta, con luz y sin sombras).';
+    } catch (e) {
+      error = (e as Error).message;
+    } finally {
+      reading = false;
+    }
+  }
+
+  function close() {
+    rec?.stop();
+    dialog.close();
+  }
+
+  // ---- Voz ----
+  function listen() {
+    if (!SR) return;
+    if (listening) return rec?.stop();
+    rec = new SR();
+    rec.lang = 'es-ES';
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.onresult = (e) => {
+      let fin = '';
+      let part = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const r = e.results[i];
+        if (r.isFinal) fin += r[0].transcript;
+        else part += r[0].transcript;
+      }
+      if (fin.trim()) text = text.trim() ? `${text.trim()}, ${fin.trim()}` : fin.trim();
+      interim = part;
+    };
+    rec.onend = () => {
+      listening = false;
+      interim = '';
+    };
+    rec.onerror = (e) => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+        canListen = false; // sin permiso: queda el dictado del teclado
+        requestAnimationFrame(() => textArea?.focus());
+      } else if (e.error !== 'no-speech' && e.error !== 'aborted') error = `Micrófono: ${e.error}`;
+    };
+    error = null;
+    rec.start();
+    listening = true;
+  }
+
+  // ---- Ticket: edición de filas ----
+  function rename(row: Row, name: string) {
+    row.name = matchExact(name, catalog.products)?.name ?? name;
+  }
+
+  async function submit(e: SubmitEvent) {
+    e.preventDefault();
+    if (!chosen.length || busy) return;
+    busy = true;
+    rec?.stop();
+    const list = chosen.map(({ name, quantity, unit }) => ({ name: name.trim(), quantity, unit }));
+    if (target === 'inventory') {
+      if (needsLocation) ui.rememberLocation(location);
+      await ingest.toInventory(list, location);
+    } else await ingest.toShopping(list);
+    busy = false;
+    dialog.close();
+  }
+
+  const UNIT_OPTIONS: { value: Unit | ''; label: string }[] = [
+    { value: '', label: '—' },
+    ...UNITS,
+  ];
+</script>
+
+<input
+  bind:this={fileInput}
+  type="file"
+  accept="image/*"
+  hidden
+  onchange={onFile}
+  aria-label="Foto del ticket"
+/>
+
+<dialog
+  class="sheet"
+  bind:this={dialog}
+  onclick={(e) => e.target === dialog && close()}
+  onclose={() => rec?.stop()}
+  aria-labelledby="ingest-title"
+>
+  <form onsubmit={submit}>
+    <header>
+      <h2 id="ingest-title">
+        {mode === 'voice' ? '🎤 Dictar' : '🧾 Ticket'}
+        <small>→ {target === 'inventory' ? 'inventario' : 'lista de la compra'}</small>
+      </h2>
+      <button type="button" class="icon" aria-label="Cerrar" onclick={close}>✕</button>
+    </header>
+
+    {#if mode === 'voice'}
+      <div class="voice">
+        {#if canListen}
+          <button
+            type="button"
+            class="mic"
+            class:on={listening}
+            aria-pressed={listening}
+            aria-label={listening ? 'Parar' : 'Hablar'}
+            onclick={listen}>🎤</button
+          >
+        {/if}
+        <textarea
+          bind:this={textArea}
+          bind:value={text}
+          rows="2"
+          placeholder="«2 litros de leche, 6 huevos y pan»"
+          aria-label="Productos dictados"
+        ></textarea>
+      </div>
+      <p class="hint">
+        {#if listening}Escuchando… {interim}{:else if canListen}Toca 🎤 para seguir dictando o
+          corrige el texto.{:else}Usa el 🎤 del teclado para dictar (o escribe). Separa con comas o
+          «y».{/if}
+      </p>
+    {:else if reading}
+      <p class="state">Leyendo el ticket… <small>(puede tardar unos segundos)</small></p>
+    {/if}
+
+    {#if error}<p class="error" role="alert">{error}</p>{/if}
+
+    {#if rows.length}
+      <ul class="rows">
+        {#each rows as row, i (i)}
+          {@const r = resolve(row)}
+          <li class:off={!row.on}>
+            {#if mode === 'ticket'}
+              <input
+                type="checkbox"
+                checked={row.on}
+                onchange={(e) => (row.on = e.currentTarget.checked)}
+                aria-label="Incluir {row.name}"
+              />
+              <div class="grow">
+                <input
+                  value={row.name}
+                  onchange={(e) => rename(row, e.currentTarget.value)}
+                  aria-label="Nombre"
+                />
+                <small title={row.raw}>
+                  {#if r.product}📚{/if}
+                  {#if r.entry && target === 'inventory'}🛒 se tacha{/if}
+                  → {formatQty(r.quantity)} {unitLabel(r.unit)} · {row.raw}
+                </small>
+              </div>
+              <input
+                class="qty"
+                type="number"
+                inputmode="decimal"
+                min="0"
+                step="any"
+                placeholder="—"
+                value={row.quantity ?? ''}
+                oninput={(e) => (row.quantity = e.currentTarget.value === '' ? null : +e.currentTarget.value)}
+                aria-label="Cantidad"
+              />
+              <select
+                class="unit"
+                value={row.unit ?? ''}
+                onchange={(e) => (row.unit = (e.currentTarget.value || null) as Unit | null)}
+                aria-label="Unidad"
+              >
+                {#each UNIT_OPTIONS as u (u.value)}<option value={u.value}>{u.label}</option>{/each}
+              </select>
+            {:else}
+              <span class="name">{r.name}</span>
+              <span class="tags">
+                {#if r.product}<span title="Datos de tu catálogo">📚</span>{/if}
+                {#if r.entry && target === 'inventory'}<span title="Está en la lista: se tacha"
+                    >🛒</span
+                  >{/if}
+              </span>
+              <strong>{formatQty(r.quantity)} <small>{unitLabel(r.unit)}</small></strong>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    {/if}
+
+    {#if needsLocation}
+      <LocationPicker bind:value={location} />
+    {/if}
+
+    {#if mode === 'ticket' && ocrText}
+      <details>
+        <summary>Texto leído</summary>
+        <pre>{ocrText}</pre>
+      </details>
+    {/if}
+
+    <footer>
+      <span class="spacer"></span>
+      <button type="button" class="ghost" onclick={close}>Cancelar</button>
+      <button class="primary" disabled={!chosen.length || busy}>
+        {busy ? 'Añadiendo…' : `Añadir ${chosen.length || ''}`}
+      </button>
+    </footer>
+  </form>
+</dialog>
+
+<style>
+  h2 small {
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--text-muted);
+  }
+  .voice {
+    display: flex;
+    gap: var(--sp-2);
+    align-items: flex-start;
+  }
+  .mic {
+    flex: none;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: var(--chip);
+    font-size: 1.5rem;
+  }
+  .mic.on {
+    background: var(--danger);
+    border-color: var(--danger);
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+  .hint {
+    margin: 0 !important;
+  }
+  .error {
+    margin: 0;
+    padding: var(--sp-2) var(--sp-3);
+    border-radius: var(--radius);
+    background: var(--danger-bg);
+    color: var(--danger);
+    font-size: 0.9rem;
+  }
+  .rows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--sp-1);
+    max-height: 50dvh;
+    overflow-y: auto;
+  }
+  .rows li {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    padding: var(--sp-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .rows li.off {
+    opacity: 0.5;
+  }
+  .rows .grow {
+    display: grid;
+    gap: 2px;
+  }
+  .rows .grow small {
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .rows input[type='checkbox'] {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    accent-color: var(--accent);
+  }
+  .rows .qty {
+    flex: none;
+    width: 4.5em;
+    padding-inline: var(--sp-2);
+  }
+  .rows .unit {
+    flex: none;
+    width: 4.2em;
+    padding-inline: 4px;
+  }
+  .name {
+    flex: 1;
+    min-width: 0;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .rows strong small {
+    color: var(--text-muted);
+    font-weight: 500;
+  }
+  details {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+  pre {
+    white-space: pre-wrap;
+    max-height: 30dvh;
+    overflow-y: auto;
+  }
+</style>

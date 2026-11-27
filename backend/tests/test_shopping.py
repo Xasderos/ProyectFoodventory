@@ -102,7 +102,7 @@ def test_purchase_custom_quantity_still_low_readds(client):
 def test_purchase_free_text_just_removes(client):
     entry = client.post("/api/shopping", json={"name": "Pan"}).json()
     r = client.post(f"/api/shopping/{entry['id']}/purchase", json={})
-    assert r.json() == {"item": None, "added": 0, "created": False}
+    assert r.json() == {"entry": entry, "item": None, "added": 0, "created": False}
     assert _list(client) == []
 
 
@@ -192,3 +192,19 @@ def test_undo_delete_keeps_lot_date(client):
         json={"name": "Leche", "quantity": 1, "full_quantity": 1, "added_on": "2026-01-02"},
     )
     assert r.json()["added_on"] == "2026-01-02"
+
+
+def test_purchase_all_buys_every_entry_in_one_go(client):
+    a = _item(client, name="Leche", quantity=0)  # sin 100 % previo: sugiere un paso (0,5 l)
+    _item(client, name="Huevos", quantity=0, unit="unit")
+    client.post("/api/shopping", json={"name": "Pan"})
+    assert len(_list(client)) == 3
+    r = client.post("/api/shopping/purchase-all")
+    assert r.status_code == 200, r.text
+    results = r.json()["results"]
+    assert {x["entry"]["name"] for x in results} == {"Leche", "Huevos", "Pan"}
+    assert _list(client) == []
+    leche = next(x for x in results if x["entry"]["name"] == "Leche")
+    assert leche["item"]["id"] == a["id"] and leche["added"] == 0.5 and not leche["created"]
+    pan = next(x for x in results if x["entry"]["name"] == "Pan")
+    assert pan["item"] is None and pan["added"] == 0

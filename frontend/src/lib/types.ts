@@ -26,6 +26,7 @@ export interface Item extends ItemInput {
   id: number;
   full_quantity: number; // 100 % del aviso; lo gestiona el backend
   added_on: string; // fecha de compra del lote (ISO). Mismo nombre = lotes del mismo producto
+  expired_qty: number | null; // != null: dado por agotado al caducar (aviso «Caducado»)
   created_at: string;
   updated_at: string;
 }
@@ -47,6 +48,7 @@ export interface ShoppingInput {
 }
 
 export interface PurchaseOut {
+  entry: ShoppingEntry; // la entrada tal como estaba (para deshacer)
   item: Item | null;
   added: number;
   created: boolean; // true = lote nuevo (deshacer = borrarlo)
@@ -71,4 +73,17 @@ export interface ProductInput {
 export interface Product extends ProductInput {
   id: number;
   updated_at: string;
+}
+
+/** Línea interpretada de un ticket (OCR); el usuario la revisa antes de añadir. */
+export interface ReceiptLine {
+  name: string;
+  quantity: number | null;
+  unit: Unit | null;
+  raw: string;
+}
+
+export interface ReceiptOut {
+  lines: ReceiptLine[];
+  text: string;
 }

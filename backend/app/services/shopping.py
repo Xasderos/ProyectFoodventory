@@ -9,6 +9,10 @@
   · bajo y sin entrada → crea entrada auto (vinculada al lote más reciente) con cantidad sugerida.
   · ya no bajo y su entrada es auto → la retira (las manuales se respetan).
   · mantiene el nombre de la entrada igual al del producto.
+- Histórico: como mucho MAX_EMPTY_LOTS lotes agotados por producto; al pasarse se borran los más
+  antiguos (prune_empty_lots, desde sync_item). Los marcados como caducados no se borran solos.
+- Caducados: expire_lots() da por agotado (cantidad 0) todo lote con existencias cuya fecha ya pasó
+  y guarda lo que tenía en expired_qty (aviso «Caducado» hasta que se resuelve o se repone).
 - Las funciones no hacen commit: lo hace el router (una transacción por petición).
 """
 
@@ -22,6 +26,8 @@ from app.models import Item, ShoppingItem, Unit
 from app.services import catalog
 
 # Cantidad mínima sugerida por unidad (coincide con el paso +/- del frontend, labels.ts STEP).
+MAX_EMPTY_LOTS = 3
+
 MIN_SUGGESTION: dict[Unit, float] = {
     Unit.unit: 1,
     Unit.g: 100,
@@ -57,12 +63,40 @@ def entry_for(db: Session, lots: list[Item]) -> ShoppingItem | None:
     return db.scalar(select(ShoppingItem).where(ShoppingItem.item_id.in_(ids)).limit(1))
 
 
+def is_expired(item: Item) -> bool:
+    return item.expiry_date is not None and item.expiry_date < today()
+
+
+def prune_empty_lots(db: Session, lots: list[Item], keep: Item, entry: ShoppingItem | None):
+    """Deja como mucho MAX_EMPTY_LOTS lotes agotados (histórico). Se borran los más antiguos; nunca
+    el lote que se acaba de tocar, el más reciente (al que va la entrada) ni los marcados como
+    caducados (su aviso debe verse). Devuelve los lotes que quedan."""
+    empty = [i for i in lots if i.quantity <= 0]
+    extra = len(empty) - MAX_EMPTY_LOTS
+    if extra <= 0:
+        return lots
+    candidates = [i for i in empty if i is not keep and i is not lots[-1] and i.expired_qty is None]
+    candidates.sort(key=lambda i: (i.added_on, i.id))
+    gone = candidates[:extra]
+    for lot in gone:
+        if entry is not None and entry.item_id == lot.id:
+            entry.item_id = lots[-1].id
+        db.delete(lot)
+    if gone:
+        db.flush()
+    return [i for i in lots if i not in gone]
+
+
 def sync_item(db: Session, item: Item) -> None:
     if item.full_quantity is None or item.quantity > item.full_quantity:
         item.full_quantity = item.quantity
+    # El aviso «Caducado» se va al reponer o al quitar/cambiar la fecha caducada.
+    if item.expired_qty is not None and (item.quantity > 0 or not is_expired(item)):
+        item.expired_qty = None
     db.flush()  # asegura item.id en altas y que la consulta de lotes vea los cambios
     lots = lots_of(db, item.name)
     entry = entry_for(db, lots)
+    lots = prune_empty_lots(db, lots, item, entry)
     low = is_low(lots)
     if entry is None:
         if low:
@@ -98,6 +132,34 @@ def delete_item(db: Session, item: Item) -> None:
     db.flush()
     if others:
         sync_item(db, others[-1])
+
+
+def expire_lots(db: Session) -> int:
+    """Lotes con existencias y fecha de caducidad pasada → agotados (expired_qty = lo que tenían).
+    Se llama al listar el inventario. Devuelve cuántos ha marcado."""
+    stale = db.scalars(select(Item).where(Item.expiry_date < today(), Item.quantity > 0)).all()
+    for item in stale:
+        item.expired_qty = item.quantity
+        item.quantity = 0
+        sync_item(db, item)
+    return len(stale)
+
+
+def purchase(
+    db: Session, entry: ShoppingItem, qty: float | None
+) -> tuple[Item | None, float, bool]:
+    """Marca una entrada como comprada: la borra y, si está vinculada, añade `qty` (o la cantidad
+    de la entrada) al inventario vía restock. Devuelve (lote, añadido, lote_nuevo)."""
+    qty = qty if qty is not None else entry.quantity
+    item = db.get(Item, entry.item_id) if entry.item_id else None
+    db.delete(entry)
+    db.flush()
+    if item and qty:
+        item, created = restock(db, item, qty)
+        return item, qty, created
+    if item:
+        sync_item(db, item)
+    return item, 0.0, False
 
 
 def restock(db: Session, item: Item, qty: float) -> tuple[Item, bool]:

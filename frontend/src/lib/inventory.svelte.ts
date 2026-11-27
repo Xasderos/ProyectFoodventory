@@ -6,7 +6,14 @@
 // Lotes: varios Items con el mismo nombre son el mismo producto (cada uno con su fecha de compra).
 import { api } from './api';
 import { catalog } from './catalog.svelte';
-import { consumeOrder, formatQty, pluralLots, productKey, unitLabel } from './labels';
+import {
+  consumeOrder,
+  formatQty,
+  MAX_EMPTY_LOTS,
+  pluralLots,
+  productKey,
+  unitLabel,
+} from './labels';
 import { shopping } from './shopping.svelte';
 import { toast } from './toast.svelte';
 import type { Item, ItemCreateInput, ItemInput, ShoppingEntry } from './types';
@@ -41,11 +48,57 @@ class Inventory {
     this.loading = true;
     try {
       this.items = await api.listItems();
+      this.loadedAt = Date.now();
       this.error = null;
     } catch (e) {
       this.error = (e as Error).message;
     } finally {
       this.loading = false;
+    }
+  }
+
+  /** Lotes dados por agotado al caducar, pendientes de revisar (aviso «Caducado»). */
+  expired = $derived(this.items.filter((i) => i.expired_qty !== null));
+
+  private loadedAt = 0;
+
+  /** Recarga sin pantalla de «Cargando…» (volver a la app, lotes borrados por el servidor). */
+  async refresh() {
+    try {
+      this.items = await api.listItems();
+      this.loadedAt = Date.now();
+    } catch {
+      /* se reintentará en la siguiente carga */
+    }
+  }
+
+  /** Al volver a la app tras un rato: datos frescos (otro dispositivo, caducados de hoy). */
+  refreshIfStale(ms = 60_000) {
+    if (Date.now() - this.loadedAt > ms) return this.refresh();
+  }
+
+  /** El backend guarda como mucho MAX_EMPTY_LOTS lotes agotados por producto y borra los más
+   * antiguos: si aquí hay más, es que ha borrado alguno → recargar. */
+  private checkPruned(name: string) {
+    if (this.lotsOf({ name }).filter((l) => l.quantity <= 0).length > MAX_EMPTY_LOTS)
+      this.refresh();
+  }
+
+  /** Aviso «Caducado»: keep = «Sigue bueno» (recupera la cantidad, sin fecha) · si no, «Tirado». */
+  async resolveExpired(item: Item, keep: boolean) {
+    try {
+      this.replace(await api.resolveExpired(item.id, keep));
+      this.checkPruned(item.name);
+      shopping.load();
+      toast.show(
+        keep
+          ? `«${item.name}»: recuperado ${formatQty(item.expired_qty ?? 0)} ${unitLabel(item.unit)} (sin fecha)`
+          : `«${item.name}» tirado`,
+        null,
+        3000,
+      );
+    } catch (e) {
+      toast.show(`No se pudo actualizar: ${(e as Error).message}`);
     }
   }
 
@@ -70,6 +123,7 @@ class Inventory {
     item.quantity = Math.max(0, +(prev + delta).toFixed(3));
     try {
       this.replace(await api.adjustItem(item.id, delta));
+      this.checkPruned(item.name);
       shopping.load();
     } catch (e) {
       item.quantity = prev;

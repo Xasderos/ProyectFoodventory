@@ -34,6 +34,17 @@ class Ui {
   /** Productos con varios lotes desplegados en el inventario (clave de producto). */
   expanded = new SvelteSet<string>();
 
+  /** Selector CSS al que debe desplazarse el inventario (desde el resumen de avisos). */
+  focus = $state<string | null>(null);
+
+  /** Ir a un producto del inventario: vista Inventario, «Todo», sin búsqueda, y lo resalta. */
+  goTo(selector: string) {
+    this.tab = 'all';
+    this.query = '';
+    this.focus = selector;
+    if (this.view !== 'inventory') location.hash = '#/';
+  }
+
   toggleExpanded(key: string) {
     if (!this.expanded.delete(key)) this.expanded.add(key);
   }

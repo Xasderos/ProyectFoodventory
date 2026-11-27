@@ -75,6 +75,9 @@ export function stockPercent(item: Pick<Item, 'quantity' | 'full_quantity'>): nu
   return Math.min(100, Math.round((item.quantity / item.full_quantity) * 100));
 }
 
+/** Histórico: lotes agotados que se guardan por producto (el backend borra los más antiguos). */
+export const MAX_EMPTY_LOTS = 3;
+
 /** Pulsación larga en +/− = este múltiplo del paso (p. ej. +10 ud de golpe). */
 export const LONG_PRESS_FACTOR = 10;
 
@@ -179,5 +182,7 @@ export const norm = (s: string) =>
 
 /** Clave de producto del catálogo (misma idea que backend catalog.key_of: sin mayúsculas). */
 export const productKey = (name: string) => name.trim().toLocaleLowerCase('es');
+
+export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export const pluralLots = (n: number) => (n === 1 ? '1 lote' : `${n} lotes`);

@@ -8,7 +8,14 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.models import Item, ShoppingItem
-from app.schemas import PurchaseIn, PurchaseOut, ShoppingCreate, ShoppingRead, ShoppingUpdate
+from app.schemas import (
+    PurchaseAllOut,
+    PurchaseIn,
+    PurchaseOut,
+    ShoppingCreate,
+    ShoppingRead,
+    ShoppingUpdate,
+)
 from app.services import shopping as svc
 
 router = APIRouter(prefix="/api/shopping", tags=["shopping"])
@@ -70,23 +77,34 @@ def delete_entry(entry_id: int, db: DB):
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+@router.post("/purchase-all", response_model=PurchaseAllOut)
+def purchase_all(db: DB):
+    """«Comprar todo»: marca como comprada cada entrada de la lista, en una transacción. Devuelve,
+    por entrada, lo necesario para deshacer (la entrada tal cual estaba + lo añadido)."""
+    entries = db.scalars(select(ShoppingItem).order_by(ShoppingItem.id)).all()
+    results = []
+    for entry in entries:
+        snapshot = ShoppingRead.model_validate(entry)
+        item, added, created = svc.purchase(db, entry, None)
+        results.append((snapshot, item, added, created))
+    db.commit()
+    out = []
+    for snapshot, item, added, created in results:
+        if item:
+            db.refresh(item)
+        out.append(PurchaseOut(entry=snapshot, item=item, added=added, created=created))
+    return PurchaseAllOut(results=out)
+
+
 @router.post("/{entry_id}/purchase", response_model=PurchaseOut)
 def purchase(entry_id: int, data: PurchaseIn, db: DB):
     """Marcar como comprado: retira la entrada y, si está vinculada, añade lo comprado al
     inventario (lote nuevo con fecha de hoy, o repone el lote si estaba agotado; ver
     svc.restock). Si tras reponer sigue "bajo", sync_item vuelve a añadirlo (auto)."""
     entry = _get_or_404(db, entry_id)
-    qty = data.quantity if data.quantity is not None else entry.quantity
-    item = db.get(Item, entry.item_id) if entry.item_id else None
-    db.delete(entry)
-    db.flush()
-    added, created = 0.0, False
-    if item and qty:
-        item, created = svc.restock(db, item, qty)
-        added = qty
-    elif item:
-        svc.sync_item(db, item)
+    snapshot = ShoppingRead.model_validate(entry)
+    item, added, created = svc.purchase(db, entry, data.quantity)
     db.commit()
     if item:
         db.refresh(item)
-    return PurchaseOut(item=item, added=added, created=created)
+    return PurchaseOut(entry=snapshot, item=item, added=added, created=created)

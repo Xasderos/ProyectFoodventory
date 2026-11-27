@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.models import Item, Location
-from app.schemas import ItemCreate, ItemRead, ItemUpdate, QuantityAdjust
+from app.schemas import ExpiredResolve, ItemCreate, ItemRead, ItemUpdate, QuantityAdjust
 from app.services import catalog, shopping
 
 router = APIRouter(prefix="/api/items", tags=["items"])
@@ -29,6 +29,8 @@ def list_items(
     location: Location | None = None,
     q: Annotated[str | None, Query(description="Búsqueda por nombre/categoría")] = None,
 ):
+    if shopping.expire_lots(db):  # lo caducado pasa a agotado antes de mostrarlo
+        db.commit()
     stmt = select(Item)
     if location:
         stmt = stmt.where(Item.location == location)
@@ -83,6 +85,20 @@ def update_item(item_id: int, data: ItemUpdate, db: DB):
 def adjust_quantity(item_id: int, data: QuantityAdjust, db: DB):
     item = _get_or_404(db, item_id)
     item.quantity = max(0.0, round(item.quantity + data.delta, 3))
+    shopping.sync_item(db, item)
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+@router.post("/{item_id}/resolve-expired", response_model=ItemRead)
+def resolve_expired(item_id: int, data: ExpiredResolve, db: DB):
+    item = _get_or_404(db, item_id)
+    if item.expired_qty is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "El lote no está marcado como caducado")
+    if data.keep:
+        item.quantity, item.expiry_date = item.expired_qty, None
+    item.expired_qty = None
     shopping.sync_item(db, item)
     db.commit()
     db.refresh(item)
