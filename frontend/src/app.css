@@ -322,7 +322,7 @@ main {
   margin: 0;
 }
 
-/* Botón flotante de alta. Suelto (.fab) o en grupo (.fabs: 🧾 🎤 + en fila, el principal al final) */
+/* Botón flotante de alta. Suelto (.fab) o en grupo (.fabs: ticket, voz y + en fila, el principal al final) */
 .fab,
 .fabs {
   position: fixed;

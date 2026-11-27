@@ -6,6 +6,7 @@
   (visibles y editables antes de añadir); mientras se escribe se sugieren coincidencias.
 -->
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { catalog } from '../catalog.svelte';
   import { dragScroll } from '../dragScroll';
   import { inventory } from '../inventory.svelte';
@@ -223,7 +224,7 @@
   <form onsubmit={submit}>
     <header>
       <h2>{editing ? 'Editar producto' : 'Nuevo producto'}</h2>
-      <button type="button" class="icon" aria-label="Cerrar" onclick={close}>✕</button>
+      <button type="button" class="icon" aria-label="Cerrar" onclick={close}><Icon name="x" /></button>
     </header>
 
     <label>
@@ -241,7 +242,7 @@
     </label>
     {#if openedNow}
       <p class="catalog-line opened">
-        <span class="badge open-{openedNow.info.state}">📭 {openedNow.info.text}</span>
+        <span class="badge open-{openedNow.info.state}"><Icon name="opened" /> {openedNow.info.text}</span>
         <button
           type="button"
           class="link muted"
@@ -251,13 +252,13 @@
     {/if}
     {#if fromCatalog}
       <p class="catalog-line">
-        <span>📋 Datos de tu catálogo: revísalos y añade.</span>
+        <span><Icon name="book" /> Datos de tu catálogo: revísalos y añade.</span>
         <button type="button" class="link muted" onclick={dismissCatalog}>Descartar</button>
       </p>
     {:else if suggestions.length}
       <div class="hscroll suggest" use:dragScroll aria-label="Productos conocidos">
         {#each suggestions as p (p.id)}
-          <button type="button" class="chip" onclick={() => pickSuggestion(p)}>📋 {p.name}</button>
+          <button type="button" class="chip" onclick={() => pickSuggestion(p)}><Icon name="book" /> {p.name}</button>
         {/each}
       </div>
     {/if}
@@ -285,7 +286,7 @@
             type="button"
             class="chip restore"
             title="Volver a poner la fecha {formatDate(lastDate)}"
-            onclick={() => (form.expiry_date = lastDate)}>↩ {shortDate(lastDate)}</button
+            onclick={() => (form.expiry_date = lastDate)}><Icon name="undo" /> {shortDate(lastDate)}</button
           >
         {/if}
         {#each EXPIRY_PRESETS as p (p.days)}
@@ -305,7 +306,7 @@
           onclick={() => {
             manualDate = true;
             preset = null;
-          }}>📅 Fecha exacta</button
+          }}><Icon name="calendar" /> Fecha exacta</button
         >
       </div>
       {#if manualDate}
@@ -367,7 +368,7 @@
 
     {#if editing}
       <button type="button" class="ghost" disabled={inList} onclick={addToShopping}>
-        {inList ? '🛒 Ya está en la lista de la compra' : '🛒 Añadir a la lista de la compra'}
+        <Icon name="cart" /> {inList ? 'Ya está en la lista de la compra' : 'Añadir a la lista de la compra'}
       </button>
     {/if}
 

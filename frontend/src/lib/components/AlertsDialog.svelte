@@ -1,13 +1,14 @@
 <!-- Resumen de avisos (campana de la navegación), agrupado por prioridad. Tocar uno lleva a su
      tarjeta del inventario y la resalta. -->
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { ALERT_ORDER, alerts, type Alert, type AlertLevel } from '../alerts.svelte';
   import { ui } from '../ui.svelte';
 
   let dialog: HTMLDialogElement;
 
   const HEADINGS: Record<AlertLevel, string> = {
-    expired: '⚠️ Caducados',
+    expired: 'Caducados',
     red: 'Caducan hoy o mañana',
     orange: 'Caducan en 3 días',
     empty: 'Agotados',
@@ -53,10 +54,10 @@
   <div class="wrap">
     <header>
       <h2 id="alerts-title">Avisos</h2>
-      <button type="button" class="icon" aria-label="Cerrar" onclick={close}>✕</button>
+      <button type="button" class="icon" aria-label="Cerrar" onclick={close}><Icon name="x" /></button>
     </header>
     {#if !sections.length}
-      <p class="state">Todo en orden ✨</p>
+      <p class="state">Todo en orden</p>
     {:else}
       {#each sections as s (s.level)}
         <section>
@@ -69,7 +70,7 @@
                     <b>{a.name}</b>
                     {#if a.more.length}<small>{a.more.join(' · ')}</small>{/if}
                   </span>
-                  {#if a.inList}<span title="En la lista de la compra">🛒</span>{/if}
+                  {#if a.inList}<span title="En la lista de la compra"><Icon name="cart" /></span>{/if}
                   <span class="badge {BADGE[a.level]}">{a.text}</span>
                 </button>
               </li>

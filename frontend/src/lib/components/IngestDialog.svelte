@@ -10,6 +10,7 @@
   Se elige solo por el verbo del dictado («me he comido…», «ya no necesito…») salvo que se toque.
 -->
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { consumeAmount, ingest, resolve } from '../ingest.svelte';
   import { formatQty, unitLabel, UNITS } from '../labels';
   import { intentOf, matchExact, parseSpoken, type Intent, type ParsedRow } from '../parse';
@@ -64,9 +65,9 @@
   const removing = $derived(action === 'remove');
   const ACTIONS = $derived(
     [
-      { value: 'add' as const, label: '➕ Añadir' },
-      { value: 'consume' as const, label: '➖ Gastar' },
-      { value: 'remove' as const, label: '✕ Quitar' },
+      { value: 'add' as const, label: 'Añadir', icon: 'plus' as const },
+      { value: 'consume' as const, label: 'Gastar', icon: 'minus' as const },
+      { value: 'remove' as const, label: 'Quitar', icon: 'x' as const },
     ].filter((a) => a.value !== 'remove' || target === 'shopping' || removing),
   );
   const PLACEHOLDER: Record<Intent, string> = {
@@ -230,13 +231,14 @@
   <form onsubmit={submit}>
     <header>
       <h2 id="ingest-title">
-        {mode === 'voice' ? '🎤 Dictar' : '🧾 Ticket'}
+        <Icon name={mode === 'voice' ? 'mic' : 'receipt'} />
+        {mode === 'voice' ? 'Dictar' : 'Ticket'}
         <small
-          >{#if consuming}← gastar del inventario{:else if removing}✕ quitar de la lista{:else}→
+          >{#if consuming}← gastar del inventario{:else if removing}<Icon name="x" /> quitar de la lista{:else}→
             {target === 'inventory' ? 'inventario' : 'lista de la compra'}{/if}</small
         >
       </h2>
-      <button type="button" class="icon" aria-label="Cerrar" onclick={close}>✕</button>
+      <button type="button" class="icon" aria-label="Cerrar" onclick={close}><Icon name="x" /></button>
     </header>
 
     {#if mode === 'voice'}
@@ -248,7 +250,7 @@
             aria-checked={action === a.value}
             class="chip"
             class:active={action === a.value}
-            onclick={() => (picked = a.value)}>{a.label}</button
+            onclick={() => (picked = a.value)}><Icon name={a.icon} /> {a.label}</button
           >
         {/each}
       </div>
@@ -260,7 +262,7 @@
             class:on={listening}
             aria-pressed={listening}
             aria-label={listening ? 'Parar' : 'Hablar'}
-            onclick={listen}>🎤</button
+            onclick={listen}><Icon name="mic" /></button
           >
         {/if}
         <textarea
@@ -272,8 +274,8 @@
         ></textarea>
       </div>
       <p class="hint">
-        {#if listening}Escuchando… {interim}{:else if canListen}Toca 🎤 para seguir dictando o
-          corrige el texto.{:else}Usa el 🎤 del teclado para dictar (o escribe). Separa con comas o
+        {#if listening}Escuchando… {interim}{:else if canListen}Toca el micrófono para seguir dictando o
+          corrige el texto.{:else}Usa el micrófono del teclado para dictar (o escribe). Separa con comas o
           «y».{/if}
       </p>
     {:else if reading}
@@ -301,8 +303,8 @@
                   aria-label="Nombre"
                 />
                 <small title={row.raw}>
-                  {#if r.product}📚{/if}
-                  {#if r.entry && target === 'inventory'}🛒 se tacha{/if}
+                  {#if r.product}<Icon name="book" />{/if}
+                  {#if r.entry && target === 'inventory'}<Icon name="cart" /> se tacha{/if}
                   → {formatQty(r.quantity)} {unitLabel(r.unit)} · {row.raw}
                 </small>
               </div>
@@ -344,9 +346,9 @@
             {:else}
               <span class="name">{r.name}</span>
               <span class="tags">
-                {#if r.product}<span title="Datos de tu catálogo">📚</span>{/if}
+                {#if r.product}<span title="Datos de tu catálogo"><Icon name="book" /></span>{/if}
                 {#if r.entry && target === 'inventory'}<span title="Está en la lista: se tacha"
-                    >🛒</span
+                    ><Icon name="cart" /></span
                   >{/if}
               </span>
               <strong>{formatQty(r.quantity)} <small>{unitLabel(r.unit)}</small></strong>
@@ -400,6 +402,7 @@
     font-size: 1.5rem;
   }
   .mic.on {
+    color: var(--surface);
     background: var(--danger);
     border-color: var(--danger);
     animation: pulse 1.2s ease-in-out infinite;

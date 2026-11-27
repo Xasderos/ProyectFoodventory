@@ -1,10 +1,11 @@
 <!--
   Vista Recetas: «Sugeridas» (se pueden hacer con lo que hay o faltan 1–2 ingredientes; primero
-  las que aprovechan lo abierto o a punto de caducar) · «Favoritas» ★ · «Todas». Búsqueda por
-  nombre/ingrediente. 🛒 apunta en la compra lo que falta (cantidad y unidad reales); tocar abre
+  las que aprovechan lo abierto o a punto de caducar) · «Favoritas» · «Todas». Búsqueda por
+  nombre/ingrediente. El carrito apunta en la compra lo que falta (cantidad y unidad reales); tocar abre
   la receta (ingredientes, raciones y pasos).
 -->
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { onMount } from 'svelte';
   import { norm } from '../labels';
   import { MAX_MISSING, recipes, type RecipeStatus } from '../recipes.svelte';
@@ -14,7 +15,7 @@
   type Tab = 'suggested' | 'favorites' | 'all';
   const TABS: { value: Tab; label: string }[] = [
     { value: 'suggested', label: 'Sugeridas' },
-    { value: 'favorites', label: '★ Favoritas' },
+    { value: 'favorites', label: 'Favoritas' },
     { value: 'all', label: 'Todas' },
   ];
 
@@ -80,7 +81,7 @@
       {#if query}
         <p>Nada coincide con «{query}».</p>
       {:else if tab === 'favorites'}
-        <p>Aún no tienes favoritas. Abre una receta y toca ☆ para guardarla.</p>
+        <p>Aún no tienes favoritas. Abre una receta y toca la estrella para guardarla.</p>
       {:else if tab === 'suggested'}
         <p>Con lo que hay en casa no sale ninguna receta (faltan más de {MAX_MISSING} ingredientes).</p>
         <button onclick={() => (tab = 'all')}>Ver todas</button>
@@ -95,17 +96,17 @@
         <li class="row">
           <button class="body" onclick={() => dialog.open(s.recipe)}>
             <span class="name"
-              >{#if s.recipe.favorite}<span class="star" aria-label="Favorita">★</span>
+              >{#if s.recipe.favorite}<span class="star"><Icon name="star" filled label="Favorita" /></span>
               {/if}{s.recipe.name}</span
             >
             <span class="meta">
-              {#if s.missing === 0}<span class="badge open-fresh">✓ Tienes todo</span>
+              {#if s.missing === 0}<span class="badge open-fresh"><Icon name="check" /> Tienes todo</span>
               {:else}<span class="badge {s.missing <= MAX_MISSING ? 'yellow' : 'low'}"
                   >Falta{s.missing > 1 ? 'n' : ''}: {miss.join(', ')}</span
                 >{/if}
-              {#if s.urgent.length}<span class="badge orange">⏳ Aprovecha: {s.urgent.join(', ')}</span
+              {#if s.urgent.length}<span class="badge orange"><Icon name="hourglass" /> Aprovecha: {s.urgent.join(', ')}</span
                 >{/if}
-              {#if s.recipe.minutes}<span>⏱ {s.recipe.minutes} min</span>{/if}
+              {#if s.recipe.minutes}<span><Icon name="clock" /> {s.recipe.minutes} min</span>{/if}
               <span>{s.have}/{s.total}</span>
             </span>
           </button>
@@ -114,7 +115,7 @@
               class="ghost cart"
               aria-label="Añadir a la compra lo que falta de {s.recipe.name}"
               title="Añadir a la compra lo que falta"
-              onclick={() => recipes.addMissing(s)}>🛒</button
+              onclick={() => recipes.addMissing(s)}><Icon name="cart" /></button
             >
           {/if}
         </li>

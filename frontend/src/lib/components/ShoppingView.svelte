@@ -3,11 +3,12 @@
   - Arriba: campo para añadir (autocompleta con el inventario; si coincide, queda vinculado).
   - Deslizar ← = comprado (si está vinculado suma la cantidad al inventario) · → = quitar. Con Deshacer.
   - Los productos con "queda poco" aparecen solos (los añade el backend).
-  - 🎤 dictar: añadir varios productos, gastar («me he comido…») o quitar («ya no necesito…») ·
-    🧾 ticket (lo comprado entra al inventario y se tacha) ·
+  - Dictar: añadir varios productos, gastar («me he comido…») o quitar («ya no necesito…») ·
+    ticket (lo comprado entra al inventario y se tacha) ·
     «Comprar todo» al volver del súper (un solo Deshacer).
 -->
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { inventory } from '../inventory.svelte';
   import { shopping } from '../shopping.svelte';
   import { toast } from '../toast.svelte';
@@ -66,7 +67,7 @@
       class="ghost mic"
       aria-label="Dictar: añadir, gastar o quitar"
       title="Dictar: añadir, gastar («me he comido…») o quitar («ya no necesito…»)"
-      onclick={() => ingestDialog.openVoice('shopping')}>🎤</button
+      onclick={() => ingestDialog.openVoice('shopping')}><Icon name="mic" /></button
     >
     <button class="primary" disabled={busy || !name.trim()} aria-label="Añadir">+</button>
   </form>
@@ -80,7 +81,7 @@
     <p class="state">Cargando…</p>
   {:else if sorted.length === 0}
     <div class="state">
-      <p>Nada que comprar 🎉</p>
+      <p>Nada que comprar</p>
       <small>Los productos con aviso «queda poco» aparecerán aquí solos.</small>
     </div>
   {:else}
@@ -89,9 +90,9 @@
       <button
         class="ghost"
         title="Lo que reconozca entra al inventario y se tacha de la lista"
-        onclick={() => ingestDialog.openTicket('inventory')}>🧾 Ticket</button
+        onclick={() => ingestDialog.openTicket('inventory')}><Icon name="receipt" /> Ticket</button
       >
-      <button class="primary" onclick={() => shopping.purchaseAll()}>✓ Comprar todo</button>
+      <button class="primary" onclick={() => shopping.purchaseAll()}><Icon name="check" /> Comprar todo</button>
     </div>
     <ul class="list">
       {#each sorted as entry (entry.id)}

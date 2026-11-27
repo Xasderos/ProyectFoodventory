@@ -1,5 +1,6 @@
 <!-- Selector de ubicación segmentado (radios accesibles). Uso: <LocationPicker bind:value /> -->
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { LOCATIONS } from '../labels';
   import type { Location } from '../types';
 
@@ -13,7 +14,7 @@
     {#each LOCATIONS as l (l.value)}
       <label class:active={value === l.value}>
         <input type="radio" {name} value={l.value} bind:group={value} />
-        <span aria-hidden="true">{l.icon}</span> {l.label}
+        <Icon name={l.icon} /> {l.label}
       </label>
     {/each}
   </div>

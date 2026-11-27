@@ -1,11 +1,12 @@
 <!--
   Vista Catálogo de productos: los "modelos" que se recuerdan aunque se borren del inventario.
-  Se rellena sola al añadir/editar en el inventario. Tocar = editar · 🛒 = a la lista de la compra
+  Se rellena sola al añadir/editar en el inventario. Tocar = editar · carrito = a la lista de la compra
   · "+" = añadir al inventario (si ya hay, entra como lote nuevo con la fecha de hoy).
   Filtro por categoría (chips) · al final, cargar/quitar el catálogo predeterminado (solo los que
   no se han tocado: editarlos o usarlos en el inventario los hace tuyos).
 -->
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { catalog } from '../catalog.svelte';
   import { dragScroll } from '../dragScroll';
   import { inventory } from '../inventory.svelte';
@@ -122,12 +123,12 @@
             <span class="name">{p.name}</span>
             <span class="meta">
               <span>{formatQty(p.quantity)} {unitLabel(p.unit)}</span>
-              {#if l}<span>{l.icon} {l.label}</span>{/if}
+              {#if l}<span><Icon name={l.icon} /> {l.label}</span>{/if}
               {#if p.category}<span>{p.category}</span>{/if}
-              {#if p.expiry_days !== null}<span>⏳ {shelfLifeLabel(p.expiry_days)}</span>{/if}
-              {#if alertLabel(p)}<span>🔔 {alertLabel(p)}</span>{/if}
+              {#if p.expiry_days !== null}<span><Icon name="hourglass" /> {shelfLifeLabel(p.expiry_days)}</span>{/if}
+              {#if alertLabel(p)}<span><Icon name="bell" /> {alertLabel(p)}</span>{/if}
               {#if p.aliases.length}<span title={p.aliases.join(' · ')}
-                  >🏷️ {plural(p.aliases.length, 'alias', 'alias')}</span
+                  ><Icon name="tag" /> {plural(p.aliases.length, 'alias', 'alias')}</span
                 >{/if}
             </span>
           </button>
@@ -136,7 +137,7 @@
             class:listed
             aria-label={listed ? `${p.name} ya está en la compra` : `Añadir ${p.name} a la compra`}
             title={listed ? 'Ya está en la lista de la compra' : 'Añadir a la lista de la compra'}
-            onclick={() => shopping.addProduct(p.name)}>🛒</button
+            onclick={() => shopping.addProduct(p.name)}><Icon name="cart" /></button
           >
           <button
             class="round"
@@ -218,6 +219,7 @@
   }
   /* Ya en la lista: botón "encendido" (sigue pulsable: avisa de que ya está). */
   .cart.listed {
+    color: var(--on-accent);
     background: var(--accent);
     border-color: var(--accent);
   }

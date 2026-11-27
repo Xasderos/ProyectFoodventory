@@ -4,6 +4,7 @@
   lista (sin confirmar: Deshacer). +/− (si está vinculado) = paso; mantener pulsado = ×10.
 -->
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { catalog } from '../catalog.svelte';
   import { inventory } from '../inventory.svelte';
   import { formatQty, LONG_PRESS_FACTOR, STEP, unitLabel } from '../labels';
@@ -60,7 +61,7 @@
 <li class="swipe" bind:clientWidth={width}>
   {#if dir}
     <div class="under {dir}" class:armed>
-      <span>{dir === 'del' ? '🗑️ Quitar' : '✓ Comprado'}</span>
+      <span><Icon name={dir === 'del' ? 'trash' : 'check'} /> {dir === 'del' ? 'Quitar' : 'Comprado'}</span>
     </div>
   {/if}
 

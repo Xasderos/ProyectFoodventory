@@ -4,6 +4,7 @@
   Por semana: tabla de cada semana. Se recarga al entrar.
 -->
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { onMount } from 'svelte';
   import { consumption, formatAmount, PERIODS, weekLabel } from '../consumption.svelte';
   import NavBar from './NavBar.svelte';
@@ -50,7 +51,7 @@
     </div>
   {:else if !consumption.entries.length}
     <div class="state">
-      <p>📊 Aún no hay consumo en este periodo.</p>
+      <p>Aún no hay consumo en este periodo.</p>
       <p>Se apunta solo al gastar con <b>−</b> en el inventario, al dictar «me he comido…» y al
         marcar algo caducado como <b>Tirado</b>.</p>
     </div>
@@ -65,7 +66,7 @@
               {#if p.used}<span><b>{formatAmount(p.used, p.family)}</b></span>
                 <span>≈ {formatAmount(p.avg, p.family)}/sem</span>
                 <span>{p.activeWeeks} de {consumption.weeks} sem.</span>{/if}
-              {#if p.wasted}<span class="badge red">🗑️ {formatAmount(p.wasted, p.family)} tirado</span
+              {#if p.wasted}<span class="badge red"><Icon name="trash" /> {formatAmount(p.wasted, p.family)} tirado</span
                 >{/if}
             </span>
           </div>
@@ -91,7 +92,7 @@
               <span class="name">{r.name}</span>
               <span class="qty">
                 {#if r.used}{formatAmount(r.used, r.family)}{/if}
-                {#if r.wasted}<span class="badge red">🗑️ {formatAmount(r.wasted, r.family)}</span
+                {#if r.wasted}<span class="badge red"><Icon name="trash" /> {formatAmount(r.wasted, r.family)}</span
                   >{/if}
               </span>
             </li>

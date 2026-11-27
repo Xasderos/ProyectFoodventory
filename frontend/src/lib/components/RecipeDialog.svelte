@@ -1,9 +1,11 @@
 <!--
   Hoja de una receta: raciones (−/+, se recuerdan para todas), ingredientes con lo que hay en casa
-  (✓ hay · ◐ no llega · ✗ falta · básicos «al gusto») y qué comprar en la unidad del producto;
-  «Añadir lo que falta» lo apunta en la compra de una vez (Deshacer). ☆ = favorita.
+  (icono: hay · no llega · falta · básicos «al gusto») y qué comprar en la unidad del producto;
+  «Añadir lo que falta» lo apunta en la compra de una vez (Deshacer). Estrella = favorita.
 -->
 <script lang="ts">
+  import Icon from './Icon.svelte';
+  import type { IconName } from '../icons';
   import { formatQty, unitLabel } from '../labels';
   import { recipes, type IngState } from '../recipes.svelte';
   import type { Recipe, Unit } from '../types';
@@ -21,7 +23,7 @@
     dialog.close();
   }
 
-  const ICON: Record<IngState, string> = { ok: '✓', some: '◐', missing: '✗', basic: '·' };
+  const ICON: Record<IngState, IconName> = { ok: 'check', some: 'half', missing: 'x', basic: 'dot' };
 
   /** 1000 g → 1 kg; 1500 ml → 1,5 l. */
   function amount(q: number, unit: Unit): string {
@@ -47,13 +49,14 @@
           class:on={s.recipe.favorite}
           aria-pressed={s.recipe.favorite}
           aria-label={s.recipe.favorite ? 'Quitar de favoritas' : 'Guardar en favoritas'}
-          onclick={() => recipes.toggleFavorite(s.recipe)}>{s.recipe.favorite ? '★' : '☆'}</button
+          onclick={() => recipes.toggleFavorite(s.recipe)}
+          ><Icon name="star" filled={s.recipe.favorite} /></button
         >
-        <button type="button" class="icon" aria-label="Cerrar" onclick={close}>✕</button>
+        <button type="button" class="icon" aria-label="Cerrar" onclick={close}><Icon name="x" /></button>
       </header>
 
       <div class="info">
-        {#if s.recipe.minutes}<span>⏱ {s.recipe.minutes} min</span>{/if}
+        {#if s.recipe.minutes}<span><Icon name="clock" /> {s.recipe.minutes} min</span>{/if}
         {#if s.recipe.category}<span>{s.recipe.category}</span>{/if}
         <span class="servings" role="group" aria-label="Raciones">
           <button
@@ -78,7 +81,7 @@
         <ul>
           {#each s.ings as i, n (n)}
             <li class={i.state}>
-              <span class="mark" aria-hidden="true">{ICON[i.state]}</span>
+              <span class="mark"><Icon name={ICON[i.state]} /></span>
               <span class="txt">
                 <span class="line">
                   <span class="ing">{i.stock?.name ?? i.ing.name}</span>
@@ -103,10 +106,10 @@
 
       {#if s.missing}
         <button class="primary" onclick={() => recipes.addMissing(s)}
-          >🛒 Añadir lo que falta ({s.missing})</button
+          ><Icon name="cart" /> Añadir lo que falta ({s.missing})</button
         >
       {:else}
-        <p class="all">✓ Tienes todo para hacerla</p>
+        <p class="all"><Icon name="check" /> Tienes todo para hacerla</p>
       {/if}
 
       <section>

@@ -1,6 +1,8 @@
 <!-- Vista Inventario: buscador + pestañas de ubicación + caducados (aviso fijo arriba) + lista +
-     botones flotantes: 🧾 ticket · 🎤 dictar · + alta manual. -->
+     botones flotantes: ticket · dictar · + alta manual. -->
 <script lang="ts">
+  import Icon from './Icon.svelte';
+  import type { IconName } from '../icons';
   import { dragScroll, revealActive } from '../dragScroll';
   import { inventory } from '../inventory.svelte';
   import { tick } from 'svelte';
@@ -78,8 +80,8 @@
   const count = (t: Tab) =>
     t === 'all' ? searched.length : searched.filter((i) => i.location === t).length;
 
-  const tabs: { value: Tab; label: string; icon: string }[] = [
-    { value: 'all', label: 'Todo', icon: '🏠' },
+  const tabs: { value: Tab; label: string; icon: IconName }[] = [
+    { value: 'all', label: 'Todo', icon: 'home' },
     ...LOCATIONS.map((l) => ({ value: l.value as Tab, label: l.label, icon: l.icon })),
   ];
 
@@ -121,7 +123,7 @@
         aria-pressed={ui.tab === t.value}
         onclick={() => (ui.tab = t.value)}
       >
-        <span class="ticon" aria-hidden="true">{t.icon}</span>
+        <span class="ticon"><Icon name={t.icon} /></span>
         <span>{t.label} <span class="count">{count(t.value)}</span></span>
       </button>
     {/each}
@@ -134,7 +136,7 @@
     <ul class="list expired" aria-label="Caducados">
       {#each inventory.expired as lot (lot.id)}
         <li id="expired-{lot.id}" role="alert">
-          <span class="icon" aria-hidden="true">⚠️</span>
+          <span class="icon"><Icon name="alert" /></span>
           <div class="msg">
             <strong>CADUCADO · {lot.name}</strong>
             <small
@@ -145,7 +147,7 @@
             >
           </div>
           <div class="actions">
-            <button onclick={() => inventory.resolveExpired(lot, false)}>🗑️ Tirado</button>
+            <button onclick={() => inventory.resolveExpired(lot, false)}><Icon name="trash" /> Tirado</button>
             <button class="keep" onclick={() => inventory.resolveExpired(lot, true)}
               >Sigue bueno</button
             >
@@ -210,13 +212,13 @@
     class="mini"
     aria-label="Leer un ticket de la compra"
     title="Ticket de la compra"
-    onclick={() => ingestDialog.openTicket('inventory')}>🧾</button
+    onclick={() => ingestDialog.openTicket('inventory')}><Icon name="receipt" /></button
   >
   <button
     class="mini"
     aria-label="Añadir por voz"
     title="Añadir por voz"
-    onclick={() => ingestDialog.openVoice('inventory')}>🎤</button
+    onclick={() => ingestDialog.openVoice('inventory')}><Icon name="mic" /></button
   >
   <button class="fab primary" aria-label="Añadir producto (n)" onclick={openNew}>+</button>
 </div>

@@ -3,6 +3,7 @@
   Mismo patrón que ItemDialog: <dialog class="sheet">. Borrar = sin confirmación, con Deshacer.
 -->
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { catalog } from '../catalog.svelte';
   import { dragScroll } from '../dragScroll';
   import { inventory } from '../inventory.svelte';
@@ -108,7 +109,7 @@
   <form onsubmit={submit}>
     <header>
       <h2>{editing ? 'Editar producto del catálogo' : 'Nuevo producto del catálogo'}</h2>
-      <button type="button" class="icon" aria-label="Cerrar" onclick={close}>✕</button>
+      <button type="button" class="icon" aria-label="Cerrar" onclick={close}><Icon name="x" /></button>
     </header>
 
     <label>
@@ -193,7 +194,7 @@
                 type="button"
                 class="x"
                 aria-label="Quitar alias {a}"
-                onclick={() => (form.aliases = form.aliases.filter((x) => x !== a))}>✕</button
+                onclick={() => (form.aliases = form.aliases.filter((x) => x !== a))}><Icon name="x" /></button
               ></span
             >
           {/each}

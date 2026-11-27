@@ -3,13 +3,14 @@
   El borde izquierdo y la etiqueta toman el color del aviso de caducidad; abajo, barra de stock.
   Deslizar ← = añadir a la compra · deslizar → = eliminar (pide confirmación en la propia fila; si
   el producto está bajo, la confirmación ofrece también apuntarlo en la compra).
-  Si hay varios lotes del mismo producto, cada tarjeta muestra su fecha de compra (📅).
+  Si hay varios lotes del mismo producto, cada tarjeta muestra su fecha de compra (calendario).
   Modo grupo (`group` = lotes visibles de un producto): total, caducidad más próxima y aviso del
   producto; tocar despliega los lotes; − gasta primero lo que caduca antes (FEFO); solo desliza ←.
   `nested` = lote dentro de un grupo desplegado: su propio «Agotado», sin repetir el aviso del grupo.
-  «Abrir» marca abierto el lote que se gasta primero; luego la etiqueta 📭 cambia de color con los días.
+  «Abrir» marca abierto el lote que se gasta primero; luego la etiqueta «abierto» cambia de color con los días.
 -->
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { inventory } from '../inventory.svelte';
   import {
     expiryInfo,
@@ -161,7 +162,7 @@
           {#if offerShop}
             <span class="ask two"><span>Eliminar «{item.name}»</span><b>¿Añadir a la compra?</b></span>
             <button class="ghost icon" aria-label="Cancelar" title="Cancelar" onclick={cancelDelete}
-              >✕</button
+              ><Icon name="x" /></button
             >
             <button class="danger" aria-label="Eliminar sin añadir a la compra" onclick={() => inventory.remove(item)}
               >No</button
@@ -169,7 +170,7 @@
             <button
               class="primary"
               aria-label="Eliminar y añadir a la compra"
-              onclick={() => inventory.remove(item, { toShopping: true })}>Sí 🛒</button
+              onclick={() => inventory.remove(item, { toShopping: true })}>Sí <Icon name="cart" /></button
             >
           {:else}
             <span class="ask">¿Eliminar «{item.name}»?</span>
@@ -178,9 +179,9 @@
           {/if}
         </div>
       {:else if dir === 'del'}
-        <span>🗑️ Eliminar</span>
+        <span><Icon name="trash" /> Eliminar</span>
       {:else}
-        <span>{inList ? '🛒 Ya en la lista' : '🛒 A la compra'}</span>
+        <span><Icon name="cart" /> {inList ? 'Ya en la lista' : 'A la compra'}</span>
       {/if}
     </div>
   {/if}
@@ -203,7 +204,7 @@
       aria-expanded={group ? expanded : undefined}
     >
       <span class="name"
-        >{nested ? `📅 Lote del ${shortDate(item.added_on)}` : item.name}</span
+        >{#if nested}<Icon name="calendar" /> Lote del {shortDate(item.added_on)}{:else}{item.name}{/if}</span
       >
       <span class="meta">
         {#if group}<span class="badge lot toggle"
@@ -212,21 +213,21 @@
           >{/if}
         {#if showLocation && !nested}
           {#each locs as l (l.value)}<span title={l.label}
-              >{l.icon}{locs.length === 1 ? ` ${l.label}` : ''}</span
+              ><Icon name={l.icon} />{locs.length === 1 ? ` ${l.label}` : ''}</span
             >{/each}
         {/if}
         {#if item.category && !nested}<span>{item.category}</span>{/if}
         {#if lots.length > 1 && !group && !nested}<span
             class="badge lot"
-            title="Lote comprado o añadido el {shortDate(item.added_on)}">📅 {shortDate(item.added_on)}</span
+            title="Lote comprado o añadido el {shortDate(item.added_on)}"><Icon name="calendar" /> {shortDate(item.added_on)}</span
           >{/if}
-        {#if flagged}<span class="badge expired">⚠️ Caducado</span>{/if}
+        {#if flagged}<span class="badge expired"><Icon name="alert" /> Caducado</span>{/if}
         {#if expiry.text && item.expired_qty === null}<span class="badge {expiry.state}"
             >{expiry.text}</span
           >{/if}
-        {#if opened}<span class="badge open-{opened.state}">📭 {opened.text}</span>{/if}
+        {#if opened}<span class="badge open-{opened.state}"><Icon name="opened" /> {opened.text}</span>{/if}
         {#if lowText}<span class="badge low">{lowText}</span>{/if}
-        {#if inList && !nested}<span title="En la lista de la compra">🛒</span>{/if}
+        {#if inList && !nested}<span title="En la lista de la compra"><Icon name="cart" /></span>{/if}
       </span>
     </button>
 

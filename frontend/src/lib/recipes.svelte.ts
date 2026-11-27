@@ -185,7 +185,7 @@ class Recipes {
     try {
       await api.setFavorite(recipe.id, !prev);
       toast.show(
-        prev ? `«${recipe.name}» quitada de favoritas` : `«${recipe.name}» en favoritas ★`,
+        prev ? `«${recipe.name}» quitada de favoritas` : `«${recipe.name}» en favoritas`,
         null,
         2500,
       );

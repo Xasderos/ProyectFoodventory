@@ -1,12 +1,13 @@
 // Textos de UI y reglas de presentación. Centralizado para no repetir literales.
+import type { IconName } from './icons';
 import type { Item, LowAlert, Location, Unit } from './types';
 
 // Orden = orden de las pestañas. Mismo orden que el enum Location del backend.
-export const LOCATIONS: { value: Location; label: string; icon: string }[] = [
-  { value: 'fridge', label: 'Frigorífico', icon: '🧊' },
-  { value: 'freezer', label: 'Congelador', icon: '❄️' },
-  { value: 'cupboard', label: 'Armario', icon: '🗄️' },
-  { value: 'other', label: 'Otros', icon: '📦' },
+export const LOCATIONS: { value: Location; label: string; icon: IconName }[] = [
+  { value: 'fridge', label: 'Frigorífico', icon: 'fridge' },
+  { value: 'freezer', label: 'Congelador', icon: 'snowflake' },
+  { value: 'cupboard', label: 'Armario', icon: 'cupboard' },
+  { value: 'other', label: 'Otros', icon: 'package' },
 ];
 
 export const UNITS: { value: Unit; label: string }[] = [

@@ -1,5 +1,7 @@
 <!-- Navegación principal (enlaces hash → el botón "atrás" funciona). Va dentro del .top de cada vista. -->
 <script lang="ts">
+  import Icon from './Icon.svelte';
+  import type { IconName } from '../icons';
   import { alerts } from '../alerts.svelte';
   import { auth } from '../auth.svelte';
   import { shopping } from '../shopping.svelte';
@@ -8,12 +10,12 @@
 
   let alertsDialog: AlertsDialog;
 
-  const SECTIONS: { view: View; href: string; icon: string; label: string }[] = [
-    { view: 'inventory', href: '#/', icon: '🧺', label: 'Inventario' },
-    { view: 'shopping', href: '#/compra', icon: '🛒', label: 'Compra' },
-    { view: 'recipes', href: '#/recetas', icon: '🍳', label: 'Recetas' },
-    { view: 'consumption', href: '#/consumo', icon: '📊', label: 'Consumo' },
-    { view: 'products', href: '#/productos', icon: '🏷️', label: 'Productos' },
+  const SECTIONS: { view: View; href: string; icon: IconName; label: string }[] = [
+    { view: 'inventory', href: '#/', icon: 'basket', label: 'Inventario' },
+    { view: 'shopping', href: '#/compra', icon: 'cart', label: 'Compra' },
+    { view: 'recipes', href: '#/recetas', icon: 'pot', label: 'Recetas' },
+    { view: 'consumption', href: '#/consumo', icon: 'chart', label: 'Consumo' },
+    { view: 'products', href: '#/productos', icon: 'tag', label: 'Productos' },
   ];
   const n = $derived(alerts.list.length);
 </script>
@@ -23,7 +25,7 @@
   <nav aria-label="Secciones">
     {#each SECTIONS as sec (sec.view)}
       <a href={sec.href} aria-current={ui.view === sec.view ? 'page' : undefined}>
-        <span class="ico" aria-hidden="true">{sec.icon}</span>
+        <span class="ico"><Icon name={sec.icon} /></span>
         <span class="lbl">{sec.label}</span>
         {#if sec.view === 'shopping' && shopping.entries.length}<span class="pill"
             >{shopping.entries.length}</span
@@ -37,7 +39,7 @@
     title="Avisos"
     onclick={() => alertsDialog.open()}
   >
-    <span aria-hidden="true">🔔</span>
+    <Icon name="bell" size="22px" />
     {#if n}<span class="pill">{n}</span>{/if}
   </button>
   {#if auth.required}
