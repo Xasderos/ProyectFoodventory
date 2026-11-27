@@ -56,6 +56,19 @@ export function isLow(lots: Stock[]): boolean {
   return t !== null && +lots.reduce((sum, l) => sum + l.quantity, 0).toFixed(3) <= t;
 }
 
+/** Orden de consumo de los lotes (FEFO): primero el que caduca antes (sin fecha al final), luego el
+ * comprado antes. El − de un producto agrupado gasta en este orden para no desperdiciar. */
+export function consumeOrder<T extends Pick<Item, 'id' | 'expiry_date' | 'added_on'>>(
+  lots: T[],
+): T[] {
+  return [...lots].sort(
+    (a, b) =>
+      (a.expiry_date ?? '9999').localeCompare(b.expiry_date ?? '9999') ||
+      a.added_on.localeCompare(b.added_on) ||
+      a.id - b.id,
+  );
+}
+
 /** % de stock restante respecto al 100 % (full_quantity), para la barra de la tarjeta. */
 export function stockPercent(item: Pick<Item, 'quantity' | 'full_quantity'>): number {
   if (item.full_quantity <= 0) return item.quantity > 0 ? 100 : 0;
@@ -166,3 +179,5 @@ export const norm = (s: string) =>
 
 /** Clave de producto del catálogo (misma idea que backend catalog.key_of: sin mayúsculas). */
 export const productKey = (name: string) => name.trim().toLocaleLowerCase('es');
+
+export const pluralLots = (n: number) => (n === 1 ? '1 lote' : `${n} lotes`);

@@ -19,6 +19,7 @@
     lowThreshold,
     norm,
     productKey,
+    shortDate,
     unitLabel,
     UNITS,
   } from '../labels';
@@ -38,6 +39,9 @@
   // Caducidad: atajo elegido (días) para resaltarlo; null = ninguno / fecha manual.
   let preset = $state<number | null>(null);
   let manualDate = $state(false); // input de fecha visible (fecha exacta)
+  // Última fecha quitada con «Sin fecha» (o la habitual del catálogo si el lote no tiene): se ofrece
+  // como chip «↩» para volver a ponerla con un toque.
+  let lastDate = $state<string | null>(null);
 
   function pickPreset(days: number) {
     if (preset === days) return clearExpiry(); // segundo toque = deseleccionar
@@ -45,6 +49,7 @@
     form.expiry_date = isoInDays(days);
   }
   function clearExpiry() {
+    if (form.expiry_date) lastDate = form.expiry_date;
     preset = null;
     manualDate = false;
     form.expiry_date = null;
@@ -138,6 +143,14 @@
     dismissedKey = null;
     preset = null;
     manualDate = false;
+    lastDate = null;
+    // Lote sin fecha cuyo producto suele tenerla: proponer la habitual desde su fecha de compra.
+    const days = item && !item.expiry_date ? catalog.find(item.name)?.expiry_days : null;
+    if (item && days != null) {
+      const d = new Date(item.added_on + 'T00:00:00');
+      d.setDate(d.getDate() + days);
+      lastDate = d.toLocaleDateString('sv-SE'); // yyyy-mm-dd local
+    }
     more = !!(item && (item.low_alert !== 0 || item.notes));
     dialog.showModal();
     // En alta, foco directo al nombre para escribir sin tocar nada más.
@@ -249,6 +262,14 @@
     <fieldset>
       <legend>Caduca en</legend>
       <div class="hscroll presets" use:dragScroll>
+        {#if lastDate && !form.expiry_date}
+          <button
+            type="button"
+            class="chip restore"
+            title="Volver a poner la fecha {formatDate(lastDate)}"
+            onclick={() => (form.expiry_date = lastDate)}>↩ {shortDate(lastDate)}</button
+          >
+        {/if}
         {#each EXPIRY_PRESETS as p (p.days)}
           <button
             type="button"
@@ -369,6 +390,9 @@
   .presets {
     /* el diálogo tiene padding --sp-4: la fila llega a los bordes como en la vista */
     padding-block: 2px;
+  }
+  .restore {
+    border-style: dashed;
   }
   .date {
     margin-top: var(--sp-2);

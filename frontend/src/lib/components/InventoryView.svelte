@@ -2,7 +2,7 @@
 <script lang="ts">
   import { dragScroll, revealActive } from '../dragScroll';
   import { inventory } from '../inventory.svelte';
-  import { LOCATIONS, norm } from '../labels';
+  import { consumeOrder, LOCATIONS, norm, productKey } from '../labels';
   import type { Item } from '../types';
   import { ui, type Tab } from '../ui.svelte';
   import ItemCard from './ItemCard.svelte';
@@ -18,10 +18,7 @@
     if (tabsEl) requestAnimationFrame(() => revealActive(tabsEl));
   });
 
-  // Orden: caduca antes primero, sin fecha al final, luego alfabético (igual que el backend).
-  const byExpiryThenName = (a: Item, b: Item) =>
-    (a.expiry_date ?? '9999').localeCompare(b.expiry_date ?? '9999') ||
-    a.name.localeCompare(b.name, 'es');
+  type Group = { key: string; lots: Item[]; head: Item };
 
   const searched = $derived.by(() => {
     const q = norm(ui.query.trim());
@@ -30,9 +27,25 @@
       : inventory.items;
   });
 
-  const visible = $derived(
-    searched.filter((i) => ui.tab === 'all' || i.location === ui.tab).sort(byExpiryThenName),
-  );
+  /** Lotes visibles agrupados por producto. head = el que se gasta primero (FEFO, con existencias).
+   * Orden: caduca antes primero, sin fecha al final, luego alfabético (igual que el backend). */
+  const groups = $derived.by(() => {
+    const map = new Map<string, Item[]>();
+    for (const i of searched) {
+      if (ui.tab !== 'all' && i.location !== ui.tab) continue;
+      const k = productKey(i.name);
+      map.set(k, [...(map.get(k) ?? []), i]);
+    }
+    const out: Group[] = [...map].map(([key, lots]) => {
+      lots.sort((a, b) => a.id - b.id);
+      const order = consumeOrder(lots);
+      return { key, lots, head: order.find((l) => l.quantity > 0) ?? order[0] };
+    });
+    const exp = (g: Group) => consumeOrder(g.lots)[0].expiry_date ?? '9999';
+    return out.sort(
+      (a, b) => exp(a).localeCompare(exp(b)) || a.head.name.localeCompare(b.head.name, 'es'),
+    );
+  });
 
   const count = (t: Tab) =>
     t === 'all' ? searched.length : searched.filter((i) => i.location === t).length;
@@ -95,7 +108,7 @@
       <p>No se pudo conectar con el servidor.<br /><small>{inventory.error}</small></p>
       <button class="ghost" onclick={() => inventory.load()}>Reintentar</button>
     </div>
-  {:else if visible.length === 0}
+  {:else if groups.length === 0}
     <div class="state">
       {#if ui.query}
         <p>Nada coincide con «{ui.query}».</p>
@@ -106,8 +119,33 @@
     </div>
   {:else}
     <ul class="list">
-      {#each visible as item (item.id)}
-        <ItemCard {item} showLocation={ui.tab === 'all'} onedit={() => dialog.open(item)} />
+      {#each groups as g (g.key)}
+        {#if g.lots.length === 1}
+          <ItemCard
+            item={g.head}
+            showLocation={ui.tab === 'all'}
+            onedit={() => dialog.open(g.head)}
+          />
+        {:else}
+          {@const open = ui.expanded.has(g.key)}
+          <ItemCard
+            item={g.head}
+            group={g.lots}
+            expanded={open}
+            showLocation={ui.tab === 'all'}
+            onedit={() => ui.toggleExpanded(g.key)}
+          />
+          {#if open}
+            {#each consumeOrder(g.lots) as lot (lot.id)}
+              <ItemCard
+                item={lot}
+                nested
+                showLocation={ui.tab === 'all'}
+                onedit={() => dialog.open(lot)}
+              />
+            {/each}
+          {/if}
+        {/if}
       {/each}
     </ul>
     <p class="hint">Desliza ← para añadir a la compra · → para eliminar</p>

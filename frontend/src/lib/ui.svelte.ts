@@ -1,4 +1,5 @@
 // Estado de interfaz que sobrevive al cambiar de vista (filtros) o entre sesiones (localStorage).
+import { SvelteSet } from 'svelte/reactivity';
 import type { Location } from './types';
 
 export type View = 'inventory' | 'shopping' | 'products';
@@ -30,6 +31,12 @@ class Ui {
   query = $state('');
   /** Ubicación por defecto al añadir desde "Todo": la última usada. */
   lastLocation = $state<Location>((readStorage(LAST_LOCATION_KEY) as Location) || 'fridge');
+  /** Productos con varios lotes desplegados en el inventario (clave de producto). */
+  expanded = new SvelteSet<string>();
+
+  toggleExpanded(key: string) {
+    if (!this.expanded.delete(key)) this.expanded.add(key);
+  }
 
   constructor() {
     window.addEventListener('hashchange', () => (this.view = viewFromHash()));

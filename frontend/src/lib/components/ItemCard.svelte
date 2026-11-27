@@ -4,6 +4,9 @@
   Deslizar ← = añadir a la compra · deslizar → = eliminar (pide confirmación en la propia fila; si
   el producto está bajo, la confirmación ofrece también apuntarlo en la compra).
   Si hay varios lotes del mismo producto, cada tarjeta muestra su fecha de compra (📅).
+  Modo grupo (`group` = lotes visibles de un producto): total, caducidad más próxima y aviso del
+  producto; tocar despliega los lotes; − gasta primero lo que caduca antes (FEFO); solo desliza ←.
+  `nested` = lote dentro de un grupo desplegado: su propio «Agotado», sin repetir el aviso del grupo.
 -->
 <script lang="ts">
   import { inventory } from '../inventory.svelte';
@@ -13,6 +16,7 @@
     isLow,
     LOCATIONS,
     LONG_PRESS_FACTOR,
+    pluralLots,
     productKey,
     shortDate,
     STEP,
@@ -25,8 +29,21 @@
   import { toast } from '../toast.svelte';
   import type { Item } from '../types';
 
-  let { item, showLocation, onedit }: { item: Item; showLocation: boolean; onedit: () => void } =
-    $props();
+  let {
+    item,
+    showLocation,
+    onedit,
+    group,
+    expanded = false,
+    nested = false,
+  }: {
+    item: Item; // en modo grupo: el lote que se gasta primero (da caducidad y unidad)
+    showLocation: boolean;
+    onedit: () => void; // en modo grupo: desplegar/plegar
+    group?: Item[];
+    expanded?: boolean;
+    nested?: boolean;
+  } = $props();
 
   const expiry = $derived(expiryInfo(item.expiry_date));
   const step = $derived(STEP[item.unit]);
@@ -34,12 +51,41 @@
   const low = $derived(isLow(lots)); // por producto: suma todos sus lotes
   const entry = $derived(shopping.byKey.get(productKey(item.name)));
   const inList = $derived(!!entry);
-  // Al eliminar el último lote de algo agotado/bajo, ofrecer apuntarlo en la compra (si ya hay una
-  // entrada manual, esa se queda sola).
-  const offerShop = $derived(lots.length === 1 && low && !(entry && !entry.auto));
-  const loc = $derived(LOCATIONS.find((l) => l.value === item.location));
+  // Al eliminar, ofrecer apuntarlo en la compra si es el último lote (salvo entrada manual, que se
+  // queda sola) o si los lotes que quedan pasan a estar bajos y aún no está en la lista.
+  const others = $derived(lots.filter((l) => l.id !== item.id));
+  const offerShop = $derived(
+    others.length ? !entry && isLow(others) : !(entry && !entry.auto),
+  );
   const big = $derived(step * LONG_PRESS_FACTOR);
-  const pct = $derived(stockPercent(item));
+  const shown = $derived(group ?? [item]); // lotes que suma esta tarjeta
+  const qty = $derived(+shown.reduce((s, l) => s + l.quantity, 0).toFixed(3));
+  const pct = $derived(
+    stockPercent({ quantity: qty, full_quantity: shown.reduce((s, l) => s + l.full_quantity, 0) }),
+  );
+  const locs = $derived(
+    LOCATIONS.filter((l) => shown.some((i) => i.location === l.value)),
+  );
+  // Aviso: el grupo y las tarjetas sueltas muestran el del producto; un lote desplegado, solo si
+  // está agotado (el «Queda poco» ya está en la cabecera del grupo).
+  const lowText = $derived(
+    nested
+      ? item.quantity === 0
+        ? 'Agotado'
+        : null
+      : low
+        ? qty === 0
+          ? 'Agotado'
+          : 'Queda poco'
+        : lots.length > 1 && item.quantity === 0
+          ? 'Agotado'
+          : null,
+  );
+
+  function change(delta: number) {
+    if (group) inventory.consume(group, delta);
+    else inventory.adjust(item, delta);
+  }
 
   // ---- Deslizar ----
   let width = $state(0);
@@ -53,13 +99,13 @@
   function onmove(d: number) {
     const wasArmed = armed;
     dragging = true;
-    dx = Math.max(-width, Math.min(width, d));
+    dx = Math.max(-width, Math.min(group ? 0 : width, d)); // un grupo no se elimina de golpe
     if (armed && !wasArmed) navigator.vibrate?.(15);
   }
   function onend(d: number) {
     dragging = false;
     if (d <= -threshold) toShopping();
-    if (d >= threshold) {
+    if (d >= threshold && !group) {
       confirming = true;
       dx = width; // la tarjeta sale y deja ver la confirmación
     } else dx = 0;
@@ -81,14 +127,14 @@
   let bump = $state<string | null>(null);
   let bumpTimer: ReturnType<typeof setTimeout>;
   function adjustBig(sign: 1 | -1) {
-    inventory.adjust(item, sign * big);
+    change(sign * big);
     bump = `${sign > 0 ? '+' : '−'}${formatQty(big)}`;
     clearTimeout(bumpTimer);
     bumpTimer = setTimeout(() => (bump = null), 900);
   }
 </script>
 
-<li class="swipe" bind:clientWidth={width}>
+<li class="swipe" class:nested bind:clientWidth={width}>
   {#if dir}
     <div class="under {dir}" class:armed={armed || confirming}>
       {#if confirming}
@@ -123,24 +169,42 @@
 
   <div
     class="card exp-{expiry.state}"
-    class:empty={item.quantity === 0}
+    class:empty={qty === 0}
+    class:group
     class:dragging
     style:transform={dx ? `translateX(${dx}px)` : undefined}
     inert={confirming}
     use:swipe={{ onmove, onend, disabled: confirming }}
   >
-    <button class="body" onclick={onedit} aria-label="Editar {item.name}">
-      <span class="name">{item.name}</span>
+    <button
+      class="body"
+      onclick={onedit}
+      aria-label={group
+        ? `${item.name}: ${pluralLots(group.length)}, ${expanded ? 'plegar' : 'desplegar'}`
+        : `Editar ${item.name}`}
+      aria-expanded={group ? expanded : undefined}
+    >
+      <span class="name"
+        >{nested ? `📅 Lote del ${shortDate(item.added_on)}` : item.name}</span
+      >
       <span class="meta">
-        {#if showLocation && loc}<span title={loc.label}>{loc.icon} {loc.label}</span>{/if}
-        {#if item.category}<span>{item.category}</span>{/if}
-        {#if lots.length > 1}<span
+        {#if group}<span class="badge lot toggle"
+            ><span class="caret" class:open={expanded} aria-hidden="true">▸</span>
+            {pluralLots(group.length)}</span
+          >{/if}
+        {#if showLocation && !nested}
+          {#each locs as l (l.value)}<span title={l.label}
+              >{l.icon}{locs.length === 1 ? ` ${l.label}` : ''}</span
+            >{/each}
+        {/if}
+        {#if item.category && !nested}<span>{item.category}</span>{/if}
+        {#if lots.length > 1 && !group && !nested}<span
             class="badge lot"
             title="Lote comprado o añadido el {shortDate(item.added_on)}">📅 {shortDate(item.added_on)}</span
           >{/if}
         {#if expiry.text}<span class="badge {expiry.state}">{expiry.text}</span>{/if}
-        {#if low}<span class="badge low">{item.quantity === 0 ? 'Agotado' : 'Queda poco'}</span>{/if}
-        {#if inList}<span title="En la lista de la compra">🛒</span>{/if}
+        {#if lowText}<span class="badge low">{lowText}</span>{/if}
+        {#if inList && !nested}<span title="En la lista de la compra">🛒</span>{/if}
       </span>
     </button>
 
@@ -149,12 +213,12 @@
         class="round"
         aria-label="Quitar {formatQty(step)} {unitLabel(item.unit)}"
         title="Mantén pulsado para quitar {formatQty(big)}"
-        disabled={item.quantity === 0}
+        disabled={qty === 0}
         use:longPress={() => adjustBig(-1)}
-        onclick={() => inventory.adjust(item, -step)}>−</button
+        onclick={() => change(-step)}>−</button
       >
       <span class="value"
-        ><strong>{formatQty(item.quantity)}</strong> <small>{unitLabel(item.unit)}</small>
+        ><strong>{formatQty(qty)}</strong> <small>{unitLabel(item.unit)}</small>
         {#if bump}<span class="bump" aria-live="polite">{bump}</span>{/if}</span
       >
       <button
@@ -162,7 +226,7 @@
         aria-label="Añadir {formatQty(step)} {unitLabel(item.unit)}"
         title="Mantén pulsado para añadir {formatQty(big)}"
         use:longPress={() => adjustBig(1)}
-        onclick={() => inventory.adjust(item, step)}>+</button
+        onclick={() => change(step)}>+</button
       >
     </div>
 
@@ -264,6 +328,26 @@
     border: 1px solid var(--border);
     border-radius: var(--radius);
     padding: var(--sp-2) var(--sp-2) var(--sp-2) 0;
+  }
+  /* Lotes desplegados: sangrados bajo la cabecera del grupo. */
+  .nested {
+    margin-left: var(--sp-4);
+  }
+  .nested .name {
+    font-size: 0.95rem;
+    font-weight: 500;
+  }
+  .toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .caret {
+    display: inline-block;
+    transition: transform 0.15s;
+  }
+  .caret.open {
+    transform: rotate(90deg);
   }
   .card.dragging {
     transition: none;

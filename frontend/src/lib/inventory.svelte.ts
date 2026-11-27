@@ -6,7 +6,7 @@
 // Lotes: varios Items con el mismo nombre son el mismo producto (cada uno con su fecha de compra).
 import { api } from './api';
 import { catalog } from './catalog.svelte';
-import { productKey } from './labels';
+import { consumeOrder, productKey } from './labels';
 import { shopping } from './shopping.svelte';
 import { toast } from './toast.svelte';
 import type { Item, ItemCreateInput, ItemInput, ShoppingEntry } from './types';
@@ -75,6 +75,32 @@ class Inventory {
       item.quantity = prev;
       toast.show(`No se pudo actualizar: ${(e as Error).message}`);
     }
+  }
+
+  /** Lote al que va un + en un producto agrupado: deshace el último − (rellena el lote que se está
+   * gastando o, si está lleno, el anterior ya gastado); si nada se ha gastado, el más reciente. */
+  refillTarget(lots: Item[]): Item {
+    const order = consumeOrder(lots);
+    const i = order.findIndex((l) => l.quantity > 0);
+    if (i >= 0 && order[i].quantity < order[i].full_quantity) return order[i];
+    if (i !== 0) return order[(i < 0 ? order.length : i) - 1];
+    return lots.reduce((a, b) => (b.id > a.id ? b : a));
+  }
+
+  /** +/− sobre varios lotes del mismo producto. − gasta primero lo que caduca antes (FEFO) y, si no
+   * basta, sigue con el siguiente lote; + va a refillTarget(). */
+  async consume(lots: Item[], delta: number) {
+    if (delta > 0) return this.adjust(this.refillTarget(lots), delta);
+    let left = -delta;
+    const ops: Promise<void>[] = [];
+    for (const lot of consumeOrder(lots)) {
+      if (left <= 0) break;
+      const take = Math.min(lot.quantity, left);
+      if (take <= 0) continue;
+      left = +(left - take).toFixed(3);
+      ops.push(this.adjust(lot, -take));
+    }
+    await Promise.all(ops);
   }
 
   /** Borra y ofrece "Deshacer" (recrea el lote con los mismos datos y fecha).
