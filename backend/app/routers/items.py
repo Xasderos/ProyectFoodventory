@@ -1,0 +1,81 @@
+"""CRUD de inventario: /api/items."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.db import get_db
+from app.models import Item, Location
+from app.schemas import ItemCreate, ItemRead, ItemUpdate, QuantityAdjust
+
+router = APIRouter(prefix="/api/items", tags=["items"])
+DB = Annotated[Session, Depends(get_db)]
+
+
+def _get_or_404(db: Session, item_id: int) -> Item:
+    item = db.get(Item, item_id)
+    if item is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Producto no encontrado")
+    return item
+
+
+@router.get("", response_model=list[ItemRead])
+def list_items(
+    db: DB,
+    location: Location | None = None,
+    q: Annotated[str | None, Query(description="Búsqueda por nombre/categoría")] = None,
+):
+    stmt = select(Item)
+    if location:
+        stmt = stmt.where(Item.location == location)
+    if q and (q := q.strip()):
+        like = f"%{q.lower()}%"
+        stmt = stmt.where(
+            func.lower(Item.name).like(like)
+            | func.lower(func.coalesce(Item.category, "")).like(like)
+        )
+    # Primero lo que caduca antes (sin fecha al final), luego alfabético.
+    stmt = stmt.order_by(Item.expiry_date.is_(None), Item.expiry_date, func.lower(Item.name))
+    return db.scalars(stmt).all()
+
+
+@router.post("", response_model=ItemRead, status_code=status.HTTP_201_CREATED)
+def create_item(data: ItemCreate, db: DB):
+    item = Item(**data.model_dump())
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+@router.get("/{item_id}", response_model=ItemRead)
+def get_item(item_id: int, db: DB):
+    return _get_or_404(db, item_id)
+
+
+@router.patch("/{item_id}", response_model=ItemRead)
+def update_item(item_id: int, data: ItemUpdate, db: DB):
+    item = _get_or_404(db, item_id)
+    for k, v in data.model_dump(exclude_unset=True).items():
+        setattr(item, k, v)
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+@router.post("/{item_id}/adjust", response_model=ItemRead)
+def adjust_quantity(item_id: int, data: QuantityAdjust, db: DB):
+    item = _get_or_404(db, item_id)
+    item.quantity = max(0.0, round(item.quantity + data.delta, 3))
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+@router.delete("/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_item(item_id: int, db: DB):
+    db.delete(_get_or_404(db, item_id))
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

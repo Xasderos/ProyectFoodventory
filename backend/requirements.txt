@@ -1,0 +1,6 @@
+# Dependencias de runtime (versiones fijadas para builds reproducibles)
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+sqlalchemy==2.1.9
+alembic==1.20.1
+pydantic-settings==2.16.3

@@ -1,0 +1,68 @@
+"""Esquemas Pydantic = contrato de la API. El frontend replica estos tipos en src/lib/types.ts."""
+
+from datetime import date, datetime
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from app.models import Location, Unit
+
+
+class _Normalize(BaseModel):
+    @field_validator("name", "category", "notes", mode="before", check_fields=False)
+    @classmethod
+    def _strip(cls, v):
+        # Normaliza espacios y convierte cadenas vacías en None (evita "" en BD).
+        if isinstance(v, str):
+            v = v.strip()
+            return v or None
+        return v
+
+
+class ItemBase(_Normalize):
+    name: str = Field(min_length=1, max_length=120)
+    quantity: float = Field(default=1, ge=0)
+    unit: Unit = Unit.unit
+    location: Location = Location.pantry
+    category: str | None = Field(default=None, max_length=60)
+    expiry_date: date | None = None
+    min_quantity: float | None = Field(default=None, ge=0)
+    notes: str | None = None
+
+
+class ItemCreate(ItemBase):
+    pass
+
+
+class ItemUpdate(_Normalize):
+    """PATCH parcial: solo se aplican los campos enviados (exclude_unset)."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    quantity: float | None = Field(default=None, ge=0)
+    unit: Unit | None = None
+    location: Location | None = None
+    category: str | None = Field(default=None, max_length=60)
+    expiry_date: date | None = None
+    min_quantity: float | None = Field(default=None, ge=0)
+    notes: str | None = None
+
+    @model_validator(mode="after")
+    def _required_not_null(self):
+        # Campos obligatorios en BD: se pueden omitir, pero no enviar como null.
+        for f in ("name", "quantity", "unit", "location"):
+            if f in self.model_fields_set and getattr(self, f) is None:
+                raise ValueError(f"'{f}' no puede ser null")
+        return self
+
+
+class QuantityAdjust(BaseModel):
+    """Ajuste relativo (+1 / -1 ...) para los botones rápidos. La cantidad nunca baja de 0."""
+
+    delta: float
+
+
+class ItemRead(ItemBase):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    created_at: datetime
+    updated_at: datetime

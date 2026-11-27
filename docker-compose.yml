@@ -1,0 +1,14 @@
+# Despliegue en el servidor:  docker compose up -d --build
+services:
+  foodventory:
+    build: .
+    image: foodventory:latest
+    container_name: foodventory
+    restart: unless-stopped
+    ports:
+      - "${FV_PORT:-8080}:8000"
+    volumes:
+      - ./data:/data # BD SQLite persistente (backup = make backup)
+    env_file:
+      - path: .env
+        required: false

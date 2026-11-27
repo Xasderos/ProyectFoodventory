@@ -1,0 +1,151 @@
+/* Tokens de diseño globales + estilos base de controles. Los componentes usan estas variables;
+   no hardcodear colores ni espaciados en ellos. Modo oscuro automático según el sistema. */
+:root {
+  --bg: #f6f7f5;
+  --surface: #ffffff;
+  --text: #1d2420;
+  --text-muted: #5f6b64;
+  --border: #e1e5e1;
+  --chip: #eef1ee;
+  --accent: #2f7d4f;
+  --on-accent: #ffffff;
+  --warn: #8a5300;
+  --warn-bg: #fff1d6;
+  --danger: #b42318;
+  --danger-bg: #fde7e5;
+  --info: #1d5fa8;
+  --info-bg: #e3eefb;
+  --toast-bg: #1d2420;
+  --toast-text: #ffffff;
+  --toast-action: #8fd6a8;
+  --shadow: 0 8px 24px rgb(0 0 0 / 0.14);
+
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-6: 32px;
+  --radius: 12px;
+  --radius-lg: 18px;
+  --max-w: 760px;
+
+  color-scheme: light;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 16px; /* >=16px evita el zoom automático de iOS al enfocar inputs */
+  line-height: 1.4;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121614;
+    --surface: #1b211e;
+    --text: #e7ece9;
+    --text-muted: #9aa69f;
+    --border: #2b332f;
+    --chip: #252c28;
+    --accent: #4fb57a;
+    --on-accent: #0c1a12;
+    --warn: #ffc670;
+    --warn-bg: #3a2c12;
+    --danger: #ff8a80;
+    --danger-bg: #3d1a17;
+    --info: #8cbcf5;
+    --info-bg: #17283d;
+    --toast-bg: #e7ece9;
+    --toast-text: #121614;
+    --toast-action: #2f7d4f;
+    color-scheme: dark;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+#app {
+  max-width: var(--max-w);
+  margin: 0 auto;
+  min-height: 100dvh;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+input:not([type='radio']),
+select,
+textarea {
+  width: 100%;
+  min-height: 44px; /* objetivo táctil mínimo */
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 400;
+}
+textarea {
+  resize: vertical;
+}
+
+/* Botones reutilizables */
+.primary,
+.ghost,
+.danger {
+  min-height: 44px;
+  padding: 0 var(--sp-4);
+  border-radius: var(--radius);
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.ghost {
+  background: transparent;
+  border-color: var(--border);
+}
+.danger {
+  background: var(--danger);
+  color: #fff;
+}
+.danger-text {
+  color: var(--danger);
+}
+.icon {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--chip);
+}
+.round {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--chip);
+  font-size: 1.3rem;
+  line-height: 1;
+}

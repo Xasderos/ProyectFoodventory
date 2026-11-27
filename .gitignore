@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+backend/static/
+backend/data/
+/data/
+/backups/
+.env
+*.db
+*.db-*
