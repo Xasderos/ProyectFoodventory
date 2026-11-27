@@ -5,11 +5,13 @@
     «2 l de leche, pan y 6 huevos»). El texto manda: la vista previa se recalcula al editarlo.
   - Ticket (openTicket): foto → OCR en el servidor → filas editables (incluir, nombre, cantidad).
   Destino: inventario (lo que esté en la lista de la compra se tacha) o lista de la compra.
+  Voz al inventario: «Añadir» o «Gastar» (FEFO; sin cantidad = todo). Se elige solo por el verbo
+  del dictado («me he comido…», «quita…») salvo que se toque el selector.
 -->
 <script lang="ts">
-  import { ingest, resolve } from '../ingest.svelte';
+  import { consumeAmount, ingest, resolve } from '../ingest.svelte';
   import { formatQty, unitLabel, UNITS } from '../labels';
-  import { matchExact, parseSpoken, type ParsedRow } from '../parse';
+  import { intentOf, matchExact, parseSpoken, type ParsedRow } from '../parse';
   import { catalog } from '../catalog.svelte';
   import { ui } from '../ui.svelte';
   import type { Location, Unit } from '../types';
@@ -52,16 +54,26 @@
   let reading = $state(false);
   let error = $state<string | null>(null);
   let busy = $state(false);
+  let picked = $state<'add' | 'consume' | null>(null); // elegido a mano: gana al verbo dictado
+
+  const action = $derived(
+    mode === 'voice' && target === 'inventory' ? (picked ?? intentOf(text) ?? 'add') : 'add',
+  );
+  const consuming = $derived(action === 'consume');
 
   const rows = $derived<Row[]>(
     mode === 'voice'
       ? parseSpoken(`${text} ${interim}`).map((r) => ({ ...r, on: true }))
       : ticketRows,
   );
-  const chosen = $derived(rows.filter((r) => r.on && r.name.trim()));
+  const chosen = $derived(
+    rows.filter((r) => r.on && r.name.trim() && (!consuming || consumeAmount(r))),
+  );
   // Ubicación solo hace falta para productos que no están ni en el catálogo ni en casa.
   const needsLocation = $derived(
-    target === 'inventory' && chosen.some((r) => !resolve(r).product && !resolve(r).lots.length),
+    target === 'inventory' &&
+      !consuming &&
+      chosen.some((r) => !resolve(r).product && !resolve(r).lots.length),
   );
 
   function reset(t: Target) {
@@ -70,6 +82,7 @@
     text = interim = ocrText = '';
     ticketRows = [];
     error = null;
+    picked = null;
     busy = reading = false;
   }
 
@@ -162,7 +175,8 @@
       unit,
       source,
     }));
-    if (target === 'inventory') {
+    if (consuming) await ingest.consume(list);
+    else if (target === 'inventory') {
       if (needsLocation) ui.rememberLocation(location);
       await ingest.toInventory(list, location);
     } else await ingest.toShopping(list);
@@ -196,12 +210,35 @@
     <header>
       <h2 id="ingest-title">
         {mode === 'voice' ? '🎤 Dictar' : '🧾 Ticket'}
-        <small>→ {target === 'inventory' ? 'inventario' : 'lista de la compra'}</small>
+        <small
+          >{consuming ? '← gastar del' : '→'}
+          {target === 'inventory' ? 'inventario' : 'lista de la compra'}</small
+        >
       </h2>
       <button type="button" class="icon" aria-label="Cerrar" onclick={close}>✕</button>
     </header>
 
     {#if mode === 'voice'}
+      {#if target === 'inventory'}
+        <div class="seg" role="radiogroup" aria-label="Acción">
+          <button
+            type="button"
+            role="radio"
+            aria-checked={!consuming}
+            class="chip"
+            class:active={!consuming}
+            onclick={() => (picked = 'add')}>➕ Añadir</button
+          >
+          <button
+            type="button"
+            role="radio"
+            aria-checked={consuming}
+            class="chip"
+            class:active={consuming}
+            onclick={() => (picked = 'consume')}>➖ Gastar</button
+          >
+        </div>
+      {/if}
       <div class="voice">
         {#if canListen}
           <button
@@ -217,7 +254,9 @@
           bind:this={textArea}
           bind:value={text}
           rows="2"
-          placeholder="«2 litros de leche, 6 huevos y pan»"
+          placeholder={consuming
+            ? '«Me he comido 2 yogures y se acabó la leche»'
+            : '«2 litros de leche, 6 huevos y pan»'}
           aria-label="Productos dictados"
         ></textarea>
       </div>
@@ -275,6 +314,19 @@
               >
                 {#each UNIT_OPTIONS as u (u.value)}<option value={u.value}>{u.label}</option>{/each}
               </select>
+            {:else if consuming}
+              {@const a = consumeAmount(row, r)}
+              <span class="name" class:off={!a}>{r.name}</span>
+              {#if !a}
+                <small class="muted">{r.lots.length ? 'unidad distinta' : 'no está en casa'}</small>
+              {:else if a.qty >= a.stock}
+                <strong>todo <small>({formatQty(a.stock)} {unitLabel(r.unit)})</small></strong>
+              {:else}
+                <strong
+                  >−{formatQty(a.qty)} <small>{unitLabel(r.unit)} de {formatQty(a.stock)}</small
+                  ></strong
+                >
+              {/if}
             {:else}
               <span class="name">{r.name}</span>
               <span class="tags">
@@ -305,7 +357,8 @@
       <span class="spacer"></span>
       <button type="button" class="ghost" onclick={close}>Cancelar</button>
       <button class="primary" disabled={!chosen.length || busy}>
-        {busy ? 'Añadiendo…' : `Añadir ${chosen.length || ''}`}
+        {#if consuming}{busy ? 'Gastando…' : `Gastar ${chosen.length || ''}`}
+        {:else}{busy ? 'Añadiendo…' : `Añadir ${chosen.length || ''}`}{/if}
       </button>
     </footer>
   </form>
@@ -335,6 +388,22 @@
     background: var(--danger);
     border-color: var(--danger);
     animation: pulse 1.2s ease-in-out infinite;
+  }
+  .seg {
+    display: flex;
+    gap: var(--sp-2);
+  }
+  .seg .chip {
+    flex: 1;
+    justify-content: center;
+  }
+  .name.off {
+    color: var(--text-muted);
+    text-decoration: line-through;
+  }
+  .muted {
+    color: var(--text-muted);
+    font-size: 0.8rem;
   }
   .hint {
     margin: 0 !important;

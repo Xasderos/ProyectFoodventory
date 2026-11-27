@@ -6,6 +6,8 @@
   Σ quantity de los lotes <= máx(full_quantity) · low_alert %. low_alert = 0 → solo al agotarse.
 - full_quantity (100 %) de cada lote nunca es menor que su quantity: sync_item la sube si hace falta.
 - sync_item(): llamar tras CUALQUIER cambio de un Item (alta, edición, ajuste, compra).
+  · sin entrada pero con una de texto libre con su nombre o alias (p. ej. quedó huérfana al borrar
+    el último lote) → se vincula (sigue siendo manual): nunca dos entradas del mismo producto.
   · bajo y sin entrada → crea entrada auto (vinculada al lote más reciente) con cantidad sugerida.
   · ya no bajo y su entrada es auto → la retira (las manuales se respetan).
   · mantiene el nombre de la entrada igual al del producto.
@@ -95,7 +97,7 @@ def sync_item(db: Session, item: Item) -> None:
         item.expired_qty = None
     db.flush()  # asegura item.id en altas y que la consulta de lotes vea los cambios
     lots = lots_of(db, item.name)
-    entry = entry_for(db, lots)
+    entry = entry_for(db, lots) or adopt_orphan(db, item.name, lots[-1])
     lots = prune_empty_lots(db, lots, item, entry)
     low = is_low(lots)
     if entry is None:
@@ -221,6 +223,17 @@ def restock(db: Session, item: Item, qty: float) -> tuple[Item, bool]:
         item.expiry_date = expiry
     sync_item(db, item)
     return item, False
+
+
+def adopt_orphan(db: Session, name: str, lot: Item) -> ShoppingItem | None:
+    """Entrada de texto libre con el nombre del producto o uno de sus alias → se vincula a `lot`."""
+    product = catalog.find(db, name)
+    names = [name, *(product.aliases or [] if product else [])]
+    entry = next((e for n in names if (e := unlinked_entry(db, n))), None)
+    if entry is not None:
+        entry.item_id = lot.id
+        db.flush()
+    return entry
 
 
 def unlinked_entry(db: Session, name: str) -> ShoppingItem | None:

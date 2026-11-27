@@ -208,3 +208,28 @@ def test_purchase_all_buys_every_entry_in_one_go(client):
     assert leche["item"]["id"] == a["id"] and leche["added"] == 0.5 and not leche["created"]
     pan = next(x for x in results if x["entry"]["name"] == "Pan")
     assert pan["item"] is None and pan["added"] == 0
+
+
+def test_orphan_free_text_entry_links_on_new_lot(client):
+    """Borrar el último lote deja la entrada manual como texto libre; un alta posterior la vincula
+    en vez de crear otra entrada automática."""
+    item = _item(client, quantity=1, low_alert=0)
+    client.post("/api/shopping", json={"name": "leche", "quantity": 2})  # manual, vinculada
+    client.delete(f"/api/items/{item['id']}")
+    [orphan] = _list(client)
+    assert orphan["item_id"] is None
+    new = _item(client, quantity=0, low_alert=0)  # agotado → sería entrada auto
+    [entry] = _list(client)
+    assert entry["id"] == orphan["id"] and entry["item_id"] == new["id"]
+    assert entry["auto"] is False and entry["quantity"] == 2
+
+
+def test_orphan_free_text_entry_links_by_alias(client):
+    old = _item(client, quantity=1)
+    client.delete(f"/api/items/{old['id']}")  # queda en el catálogo, sin lotes
+    [orphan] = [client.post("/api/shopping", json={"name": "Semidesnatada"}).json()]
+    pid = client.get("/api/products").json()[0]["id"]
+    client.patch(f"/api/products/{pid}", json={"aliases": ["Semidesnatada"]})
+    new = _item(client, quantity=0, low_alert=0)
+    [entry] = _list(client)
+    assert entry["id"] == orphan["id"] and entry["item_id"] == new["id"]

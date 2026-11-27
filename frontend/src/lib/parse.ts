@@ -106,13 +106,30 @@ const CONTAINERS = new Set(
     'tableta tabletas sobre sobres manojo manojos malla mallas'
   ).split(' '),
 );
-const FILLERS = new Set(
+// Verbos que piden gastar/quitar del inventario («me he comido dos yogures», «se acabó la leche»).
+const CONSUME_VERBS = new Set(
   (
-    'anade anadir anademe apunta apuntar pon poner compra comprar he hemos comprado necesito ' +
-    'necesitamos quiero queremos tengo tenemos hay tambien y e de del el la los las unos unas ' +
-    'algo poco mas'
+    'gasta gastar gastado gastada gastados gastadas gaste quita quitar quitado quitada quitados ' +
+    'quitadas quite tira tiramos consume consumir consumido consumida consumidos consumidas tirar tirado ' +
+    'tirada tirados tiradas tire come comido comidos comi bebido bebidos bebi ' +
+    'acabado acabada acabados acabadas acabo acabaron usado usada usados usadas use ' +
+    'saca sacar sacado gastamos quitamos comimos bebimos'
   ).split(' '),
 );
+const ADD_VERBS = new Set(
+  'anade anadir anademe apunta apuntar pon poner compra comprar comprado mete meter'.split(' '),
+);
+// Auxiliares y pronombres que preceden al verbo («me he», «se ha», «ya hemos»).
+const AUX = new Set('me nos se te ya he hemos ha han has hay'.split(' '));
+const FILLERS = new Set([
+  ...ADD_VERBS,
+  ...CONSUME_VERBS,
+  ...AUX,
+  ...(
+    'necesito necesitamos quiero queremos tengo tenemos tambien y e de del el la los las unos ' +
+    'unas algo poco mas todo toda todos todas'
+  ).split(' '),
+]);
 const SEPARATORS = new Set([',', ';', '.', 'y', 'e', 'mas', 'tambien']);
 
 const isDigits = (t: string) => /^\d+(?:[.,]\d+)?$/.test(t);
@@ -155,6 +172,19 @@ function tokenize(text: string): string[] {
 /** «… kilo y medio»: suma 0,5 si tras el número (y la unidad) viene «y medio/media». */
 function halfAfter(tokens: string[], i: number): boolean {
   return tokens[i] === 'y' && ['medio', 'media'].includes(norm(tokens[i + 1] ?? ''));
+}
+
+/** Intención del dictado por su primer verbo: «gasta…», «me he comido…» → consume; «añade…»,
+ * «he comprado…» → add; null si no empieza por un verbo conocido. */
+export function intentOf(text: string): 'add' | 'consume' | null {
+  for (const t of tokenize(text)) {
+    const n = norm(t);
+    if (AUX.has(n)) continue;
+    if (CONSUME_VERBS.has(n)) return 'consume';
+    if (ADD_VERBS.has(n)) return 'add';
+    return null;
+  }
+  return null;
 }
 
 /** Texto dictado → productos. Separa por comas, «y», «más»… sin romper «treinta y dos». */

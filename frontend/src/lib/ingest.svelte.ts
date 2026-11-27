@@ -5,12 +5,14 @@
 //   texto libre con ese nombre se quita de la lista (ya está comprado).
 // - A la compra: alta por nombre (el backend la vincula si existe el producto) con la cantidad
 //   dicha pasada a la unidad del producto (también si solo está en el catálogo).
+// - Gastar (voz, «me he comido dos yogures»): resta de los lotes en casa en orden FEFO; sin cantidad
+//   dicha = todo lo que queda. Lo que no está en casa se ignora.
 // - Tickets: si una línea acaba en un producto del catálogo con otro nombre (casada por palabras o
 //   renombrada a mano), ese nombre del ticket se guarda como alias → la próxima vez casa exacto.
 import { api } from './api';
 import { catalog } from './catalog.svelte';
 import { inventory } from './inventory.svelte';
-import { isoInDays, plural, productKey } from './labels';
+import { formatQty, isoInDays, plural, productKey, unitLabel } from './labels';
 import { convert, matchExact, matchFuzzy, type ParsedRow } from './parse';
 import { shopping } from './shopping.svelte';
 import { toast } from './toast.svelte';
@@ -51,6 +53,17 @@ export function resolve(row: ParsedRow): Resolved {
     else unit = said; // unidades incompatibles: se respeta lo dicho
   }
   return { name, quantity, unit, product, lots, entry: shopping.byKey.get(productKey(name)) };
+}
+
+/** Cuánto se gastaría de una fila (en la unidad del producto) y lo que hay en casa; null si no hay
+ * existencias o la unidad dicha no se puede convertir. */
+export function consumeAmount(
+  row: ParsedRow,
+  r = resolve(row),
+): { qty: number; stock: number } | null {
+  const stock = +r.lots.reduce((s, l) => s + l.quantity, 0).toFixed(3);
+  if (stock <= 0 || r.unit !== r.lots[r.lots.length - 1].unit) return null;
+  return { qty: row.quantity === null ? stock : Math.min(r.quantity, stock), stock };
 }
 
 /** Líneas del ticket → filas, con el nombre del catálogo si se parece («LECHE ENTERA SEMI»). */
@@ -112,7 +125,36 @@ class Ingest {
       }
     }
     await this.learn(rows, undo);
-    await this.finish(undo, rows.length - failed, failed, 'al inventario', bought);
+    await this.finish(undo, summary(rows.length - failed, failed, 'al inventario', bought));
+  }
+
+  async consume(rows: ParsedRow[]) {
+    const undo: Undo[] = [];
+    const done: string[] = [];
+    let skipped = 0;
+    for (const row of rows) {
+      const r = resolve(row);
+      const a = consumeAmount(row, r);
+      if (!a) {
+        skipped++;
+        continue;
+      }
+      const taken = await inventory.spend(r.lots, a.qty);
+      if (!taken.length) {
+        skipped++;
+        continue;
+      }
+      undo.push(() => Promise.all(taken.map(([lot, t]) => api.adjustItem(lot.id, t))));
+      done.push(
+        a.qty >= a.stock
+          ? `${r.name} (agotado)`
+          : `${r.name} −${formatQty(a.qty)} ${unitLabel(r.unit)}`,
+      );
+    }
+    const msg =
+      (done.length ? `Gastado: ${done.join(', ')}` : 'No se ha gastado nada') +
+      (skipped ? ` · ${skipped} sin existencias en casa` : '');
+    await this.finish(undo, msg);
   }
 
   async toShopping(rows: ParsedRow[]) {
@@ -138,7 +180,7 @@ class Ingest {
       }
     }
     await this.learn(rows, undo);
-    await this.finish(undo, rows.length - failed, failed, 'a la compra');
+    await this.finish(undo, summary(rows.length - failed, failed, 'a la compra'));
   }
 
   /** Nombres del ticket que han acabado en otro producto del catálogo → alias de ese producto. */
@@ -159,12 +201,8 @@ class Ingest {
     }
   }
 
-  private async finish(undo: Undo[], ok: number, failed: number, where: string, bought = 0) {
+  private async finish(undo: Undo[], msg: string) {
     await Promise.all([inventory.refresh(), shopping.load(), catalog.load()]);
-    const msg =
-      `${plural(ok, 'producto añadido', 'productos añadidos')} ${where}` +
-      (bought ? ` · ${bought} tachados de la lista` : '') +
-      (failed ? ` · ${failed} con error` : '');
     toast.show(
       msg,
       undo.length
@@ -182,6 +220,11 @@ class Ingest {
 }
 
 export const ingest = new Ingest();
+
+const summary = (ok: number, failed: number, where: string, bought = 0) =>
+  `${plural(ok, 'producto añadido', 'productos añadidos')} ${where}` +
+  (bought ? ` · ${bought} tachados de la lista` : '') +
+  (failed ? ` · ${failed} con error` : '');
 
 /** Foto → JPEG en escala de grises con contraste, como mucho 3000 px (OCR mejor y subida ligera). */
 async function prepareImage(file: File): Promise<Blob> {

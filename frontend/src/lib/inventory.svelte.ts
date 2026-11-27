@@ -158,16 +158,7 @@ class Inventory {
    * «Deshacer» (devuelve a cada lote lo que se le quitó). */
   async consume(lots: Item[], delta: number) {
     if (delta > 0) return this.adjust(this.refillTarget(lots), delta);
-    let left = -delta;
-    const taken: [Item, number][] = [];
-    for (const lot of consumeOrder(lots)) {
-      if (left <= 0) break;
-      const take = Math.min(lot.quantity, left);
-      if (take <= 0) continue;
-      left = +(left - take).toFixed(3);
-      taken.push([lot, take]);
-    }
-    await Promise.all(taken.map(([lot, take]) => this.adjust(lot, -take)));
+    const taken = await this.spend(lots, -delta);
     if (taken.length < 2) return;
     const total = +taken.reduce((s, [, t]) => s + t, 0).toFixed(3);
     const { name, unit } = taken[0][0];
@@ -181,6 +172,21 @@ class Inventory {
         }
       },
     });
+  }
+
+  /** Gasta `amount` de los lotes en orden FEFO (sin toast). Devuelve [lote, cantidad quitada]. */
+  async spend(lots: Item[], amount: number): Promise<[Item, number][]> {
+    let left = amount;
+    const taken: [Item, number][] = [];
+    for (const lot of consumeOrder(lots)) {
+      if (left <= 0) break;
+      const take = Math.min(lot.quantity, left);
+      if (take <= 0) continue;
+      left = +(left - take).toFixed(3);
+      taken.push([lot, take]);
+    }
+    await Promise.all(taken.map(([lot, take]) => this.adjust(lot, -take)));
+    return taken;
   }
 
   /** Borra y ofrece "Deshacer" (recrea el lote con los mismos datos y fecha).
