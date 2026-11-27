@@ -34,8 +34,9 @@ class ItemBase(_Normalize):
 
 
 class ItemCreate(ItemBase):
-    # Solo para "Deshacer" un borrado; si se omite = quantity.
+    # Solo para "Deshacer" un borrado; si se omiten: full = quantity, fecha de compra = hoy.
     full_quantity: float | None = Field(default=None, ge=0)
+    added_on: date | None = None
 
 
 class ItemUpdate(_Normalize):
@@ -70,6 +71,7 @@ class ItemRead(ItemBase):
 
     id: int
     full_quantity: float
+    added_on: date  # fecha de compra del lote (varios Items con el mismo nombre = lotes)
     created_at: datetime
     updated_at: datetime
 
@@ -108,7 +110,8 @@ class PurchaseIn(BaseModel):
 
 class PurchaseOut(BaseModel):
     item: ItemRead | None  # producto actualizado (None si la entrada era texto libre)
-    added: float  # cantidad sumada al inventario (para poder deshacer)
+    added: float  # cantidad añadida al inventario (para poder deshacer)
+    created: bool = False  # True = se creó un lote nuevo (deshacer = borrarlo)
 
 
 # ---- Catálogo de productos ----

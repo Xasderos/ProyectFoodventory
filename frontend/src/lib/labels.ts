@@ -45,9 +45,15 @@ export const LOW_ALERTS: { value: LowAlert | null; label: string }[] = [
 export const lowThreshold = (alert: LowAlert | null, full: number) =>
   alert === null ? null : +((full * alert) / 100).toFixed(3);
 
-export function isLow(item: Pick<Item, 'quantity' | 'low_alert' | 'full_quantity'>): boolean {
-  const t = lowThreshold(item.low_alert, item.full_quantity);
-  return t !== null && item.quantity <= t;
+type Stock = Pick<Item, 'quantity' | 'low_alert' | 'full_quantity'>;
+
+/** "Queda poco" de un producto con todos sus lotes (ordenados por antigüedad). Espejo de
+ * backend services/shopping.py is_low: Σ cantidades <= máx(100 %) · aviso del lote más reciente. */
+export function isLow(lots: Stock[]): boolean {
+  if (!lots.length) return false;
+  const full = Math.max(...lots.map((l) => l.full_quantity));
+  const t = lowThreshold(lots[lots.length - 1].low_alert, full);
+  return t !== null && +lots.reduce((sum, l) => sum + l.quantity, 0).toFixed(3) <= t;
 }
 
 /** % de stock restante respecto al 100 % (full_quantity), para la barra de la tarjeta. */
@@ -110,6 +116,16 @@ export const formatDate = (iso: string) =>
     month: 'short',
     year: 'numeric',
   });
+
+/** Fecha corta para el identificador de lote: "27 nov" (con año si no es el actual). */
+export function shortDate(iso: string): string {
+  const d = new Date(iso + 'T00:00:00');
+  return d.toLocaleDateString('es-ES', {
+    day: 'numeric',
+    month: 'short',
+    year: d.getFullYear() === new Date().getFullYear() ? undefined : '2-digit',
+  });
+}
 
 export function expiryInfo(iso: string | null): {
   state: ExpiryState;

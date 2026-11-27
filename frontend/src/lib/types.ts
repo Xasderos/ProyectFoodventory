@@ -16,12 +16,16 @@ export interface ItemInput {
   notes: string | null;
 }
 
-/** Alta: full_quantity solo para "Deshacer" un borrado. */
-export type ItemCreateInput = ItemInput & { full_quantity?: number };
+/** Alta: full_quantity y added_on solo para "Deshacer" un borrado. */
+export type ItemCreateInput = ItemInput & {
+  full_quantity?: number;
+  added_on?: string;
+};
 
 export interface Item extends ItemInput {
   id: number;
   full_quantity: number; // 100 % del aviso; lo gestiona el backend
+  added_on: string; // fecha de compra del lote (ISO). Mismo nombre = lotes del mismo producto
   created_at: string;
   updated_at: string;
 }
@@ -45,6 +49,7 @@ export interface ShoppingInput {
 export interface PurchaseOut {
   item: Item | null;
   added: number;
+  created: boolean; // true = lote nuevo (deshacer = borrarlo)
 }
 
 export interface AuthStatus {

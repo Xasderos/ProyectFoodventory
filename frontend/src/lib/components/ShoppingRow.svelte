@@ -11,6 +11,8 @@
     entry.item_id === null ? undefined : inventory.items.find((i) => i.id === entry.item_id),
   );
   const step = $derived(item ? STEP[item.unit] : 1);
+  // Lo que hay en casa, sumando todos los lotes del producto.
+  const have = $derived(item ? inventory.lotsOf(item).reduce((sum, l) => sum + l.quantity, 0) : 0);
 </script>
 
 <li class="row">
@@ -24,7 +26,7 @@
   <div class="body">
     <span class="name">{entry.name}</span>
     {#if item}
-      <span class="meta">Hay {formatQty(item.quantity)} {unitLabel(item.unit)}</span>
+      <span class="meta">Hay {formatQty(+have.toFixed(3))} {unitLabel(item.unit)}</span>
     {/if}
   </div>
 

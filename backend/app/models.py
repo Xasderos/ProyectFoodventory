@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime
 from sqlalchemy import Boolean, Date, DateTime, Enum, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.config import today
 from app.db import Base
 
 
@@ -49,6 +50,8 @@ class Item(Base):
     # Referencia del 100 %: cantidad al dar de alta/editar; sube sola si la cantidad la supera.
     full_quantity: Mapped[float] = mapped_column(Float, default=0)
     notes: Mapped[str | None] = mapped_column(Text)
+    # Fecha de compra/alta del lote. Varios Items con el mismo nombre = lotes del mismo producto.
+    added_on: Mapped[date] = mapped_column(Date, default=today)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_now, onupdate=_now

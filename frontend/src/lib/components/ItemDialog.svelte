@@ -180,7 +180,7 @@
   );
   const threshold = $derived(lowThreshold(form.low_alert, full));
 
-  const inList = $derived(editing ? shopping.byItem.has(editing.id) : false);
+  const inList = $derived(editing ? shopping.has(editing.name) : false);
 
   async function addToShopping() {
     if (!editing) return;

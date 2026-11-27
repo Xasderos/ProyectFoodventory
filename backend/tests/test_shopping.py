@@ -102,7 +102,7 @@ def test_purchase_custom_quantity_still_low_readds(client):
 def test_purchase_free_text_just_removes(client):
     entry = client.post("/api/shopping", json={"name": "Pan"}).json()
     r = client.post(f"/api/shopping/{entry['id']}/purchase", json={})
-    assert r.json() == {"item": None, "added": 0}
+    assert r.json() == {"item": None, "added": 0, "created": False}
     assert _list(client) == []
 
 
@@ -131,3 +131,64 @@ def test_update_and_delete_entry(client):
     assert client.delete(f"/api/shopping/{entry['id']}").status_code == 204
     assert client.delete(f"/api/shopping/{entry['id']}").status_code == 404
     assert client.post("/api/shopping", json={"name": "x", "item_id": 999}).status_code == 404
+
+
+# ---- Lotes (mismo nombre = mismo producto, cada lote con su fecha de compra) ----
+
+
+def test_purchase_before_running_out_creates_dated_lot(client):
+    item = _item(client, quantity=4)  # aviso 50 % → 2
+    [product] = client.get("/api/products").json()
+    client.patch(f"/api/products/{product['id']}", json={"expiry_days": 6})
+    client.post(f"/api/items/{item['id']}/adjust", json={"delta": -3})  # queda 1: bajo
+    entry = _list(client)[0]
+    r = client.post(f"/api/shopping/{entry['id']}/purchase", json={}).json()
+    assert r["created"] is True and r["added"] == 3
+    lot = r["item"]
+    assert lot["id"] != item["id"] and lot["quantity"] == 3 and lot["name"] == "Leche"
+    assert lot["added_on"] and lot["expiry_date"]  # caducidad desde la vida útil del catálogo
+    assert client.get(f"/api/items/{item['id']}").json()["quantity"] == 1  # el viejo sigue
+    assert _list(client) == []  # 1 + 3 = 4 > 2: el producto ya no está bajo
+
+
+def test_purchase_when_empty_refills_same_lot(client):
+    item = _item(client, quantity=2)
+    client.post(f"/api/items/{item['id']}/adjust", json={"delta": -2})
+    entry = _list(client)[0]
+    r = client.post(f"/api/shopping/{entry['id']}/purchase", json={}).json()
+    assert r["created"] is False and r["item"]["id"] == item["id"]
+
+
+def test_low_alert_counts_all_lots(client):
+    old = _item(client, quantity=2)  # aviso 50 %
+    client.post(f"/api/items/{old['id']}/adjust", json={"delta": -2})
+    assert len(_list(client)) == 1
+    new = _item(client, name="leche", quantity=2)  # otro lote (sin mayúsculas = mismo producto)
+    assert _list(client) == []  # 0 + 2 > 1
+    client.post(f"/api/items/{old['id']}/adjust", json={"delta": 1})
+    assert _list(client) == []  # ajustar el lote viejo no lo devuelve a la lista
+    # Borrar el lote con existencias deja el producto bajo → vuelve a la lista (lote restante).
+    client.post(f"/api/items/{old['id']}/adjust", json={"delta": -1})
+    client.delete(f"/api/items/{new['id']}")
+    [entry] = _list(client)
+    assert entry["item_id"] == old["id"] and entry["auto"]
+
+
+def test_delete_lot_moves_entry_to_remaining_lot(client):
+    a = _item(client, name="Café", quantity=5, unit="unit")
+    b = _item(client, name="Café", quantity=5, unit="unit")
+    e = client.post("/api/shopping", json={"name": "café"}).json()
+    assert e["item_id"] == b["id"]  # se vincula al lote más reciente
+    client.delete(f"/api/items/{b['id']}")
+    [entry] = _list(client)
+    assert entry["item_id"] == a["id"] and not entry["auto"]
+
+
+def test_undo_delete_keeps_lot_date(client):
+    item = _item(client, quantity=1)
+    client.delete(f"/api/items/{item['id']}")
+    r = client.post(
+        "/api/items",
+        json={"name": "Leche", "quantity": 1, "full_quantity": 1, "added_on": "2026-01-02"},
+    )
+    assert r.json()["added_on"] == "2026-01-02"

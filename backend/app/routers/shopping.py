@@ -35,14 +35,15 @@ def add_entry(data: ShoppingCreate, db: DB):
     if data.item_id and item is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Producto no encontrado")
 
-    entry = svc.entry_for(db, item.id) if item else None
+    lots = svc.lots_of(db, item.name) if item else []
+    entry = svc.entry_for(db, lots) if item else None
     if entry is None:
         entry = ShoppingItem(
             name=item.name if item else data.name,
             item_id=item.id if item else None,
             quantity=data.quantity
             if data.quantity is not None
-            else (svc.suggested_quantity(item) if item else None),
+            else (svc.suggested_quantity(lots) if item else None),
         )
         db.add(entry)
     elif data.quantity is not None:
@@ -71,20 +72,21 @@ def delete_entry(entry_id: int, db: DB):
 
 @router.post("/{entry_id}/purchase", response_model=PurchaseOut)
 def purchase(entry_id: int, data: PurchaseIn, db: DB):
-    """Marcar como comprado: retira la entrada y, si está vinculada, suma la cantidad comprada
-    al inventario. Si tras reponer sigue "bajo", sync_item vuelve a añadirlo (auto)."""
+    """Marcar como comprado: retira la entrada y, si está vinculada, añade lo comprado al
+    inventario (lote nuevo con fecha de hoy, o repone el lote si estaba agotado; ver
+    svc.restock). Si tras reponer sigue "bajo", sync_item vuelve a añadirlo (auto)."""
     entry = _get_or_404(db, entry_id)
     qty = data.quantity if data.quantity is not None else entry.quantity
     item = db.get(Item, entry.item_id) if entry.item_id else None
     db.delete(entry)
     db.flush()
-    added = 0.0
+    added, created = 0.0, False
     if item and qty:
-        item.quantity = round(item.quantity + qty, 3)
+        item, created = svc.restock(db, item, qty)
         added = qty
-    if item:
+    elif item:
         svc.sync_item(db, item)
     db.commit()
     if item:
         db.refresh(item)
-    return PurchaseOut(item=item, added=added)
+    return PurchaseOut(item=item, added=added, created=created)

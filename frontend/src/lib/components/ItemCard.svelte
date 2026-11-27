@@ -1,7 +1,9 @@
 <!--
   Fila del inventario: toca el cuerpo para editar; +/− ajusta un paso, mantener pulsado = ×10.
   El borde izquierdo y la etiqueta toman el color del aviso de caducidad; abajo, barra de stock.
-  Deslizar ← = añadir a la compra · deslizar → = eliminar (pide confirmación en la propia fila).
+  Deslizar ← = añadir a la compra · deslizar → = eliminar (pide confirmación en la propia fila; si
+  el producto está bajo, la confirmación ofrece también apuntarlo en la compra).
+  Si hay varios lotes del mismo producto, cada tarjeta muestra su fecha de compra (📅).
 -->
 <script lang="ts">
   import { inventory } from '../inventory.svelte';
@@ -11,6 +13,8 @@
     isLow,
     LOCATIONS,
     LONG_PRESS_FACTOR,
+    productKey,
+    shortDate,
     STEP,
     stockPercent,
     unitLabel,
@@ -26,8 +30,13 @@
 
   const expiry = $derived(expiryInfo(item.expiry_date));
   const step = $derived(STEP[item.unit]);
-  const low = $derived(isLow(item));
-  const inList = $derived(shopping.byItem.has(item.id));
+  const lots = $derived(inventory.lotsOf(item));
+  const low = $derived(isLow(lots)); // por producto: suma todos sus lotes
+  const entry = $derived(shopping.byKey.get(productKey(item.name)));
+  const inList = $derived(!!entry);
+  // Al eliminar el último lote de algo agotado/bajo, ofrecer apuntarlo en la compra (si ya hay una
+  // entrada manual, esa se queda sola).
+  const offerShop = $derived(lots.length === 1 && low && !(entry && !entry.auto));
   const loc = $derived(LOCATIONS.find((l) => l.value === item.location));
   const big = $derived(step * LONG_PRESS_FACTOR);
   const pct = $derived(stockPercent(item));
@@ -85,9 +94,24 @@
       {#if confirming}
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div class="confirm" onkeydown={(e) => e.key === 'Escape' && cancelDelete()}>
-          <span class="ask">¿Eliminar «{item.name}»?</span>
-          <button class="ghost" onclick={cancelDelete}>No</button>
-          <button class="danger" onclick={() => inventory.remove(item)}>Eliminar</button>
+          {#if offerShop}
+            <span class="ask two"><span>Eliminar «{item.name}»</span><b>¿Añadir a la compra?</b></span>
+            <button class="ghost icon" aria-label="Cancelar" title="Cancelar" onclick={cancelDelete}
+              >✕</button
+            >
+            <button class="danger" aria-label="Eliminar sin añadir a la compra" onclick={() => inventory.remove(item)}
+              >No</button
+            >
+            <button
+              class="primary"
+              aria-label="Eliminar y añadir a la compra"
+              onclick={() => inventory.remove(item, { toShopping: true })}>Sí 🛒</button
+            >
+          {:else}
+            <span class="ask">¿Eliminar «{item.name}»?</span>
+            <button class="ghost" onclick={cancelDelete}>No</button>
+            <button class="danger" onclick={() => inventory.remove(item)}>Eliminar</button>
+          {/if}
         </div>
       {:else if dir === 'del'}
         <span>🗑️ Eliminar</span>
@@ -110,6 +134,10 @@
       <span class="meta">
         {#if showLocation && loc}<span title={loc.label}>{loc.icon} {loc.label}</span>{/if}
         {#if item.category}<span>{item.category}</span>{/if}
+        {#if lots.length > 1}<span
+            class="badge lot"
+            title="Lote comprado o añadido el {shortDate(item.added_on)}">📅 {shortDate(item.added_on)}</span
+          >{/if}
         {#if expiry.text}<span class="badge {expiry.state}">{expiry.text}</span>{/if}
         {#if low}<span class="badge low">{item.quantity === 0 ? 'Agotado' : 'Queda poco'}</span>{/if}
         {#if inList}<span title="En la lista de la compra">🛒</span>{/if}
@@ -203,6 +231,26 @@
   }
   .confirm .ghost {
     background: var(--surface);
+  }
+  .confirm .icon {
+    width: 40px;
+    padding: 0;
+  }
+  .ask.two {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.25;
+    font-weight: 500;
+  }
+  .ask.two > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* Identificador de lote: neutro, para no competir con los avisos de color. */
+  .badge.lot {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
   }
   .card {
     position: relative;

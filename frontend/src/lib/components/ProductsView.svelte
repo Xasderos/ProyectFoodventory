@@ -1,10 +1,12 @@
 <!--
   Vista Catálogo de productos: los "modelos" que se recuerdan aunque se borren del inventario.
-  Se rellena sola al añadir/editar en el inventario. Tocar = editar · "+" = añadir al inventario.
+  Se rellena sola al añadir/editar en el inventario. Tocar = editar · 🛒 = a la lista de la compra
+  · "+" = añadir al inventario (si ya hay, entra como lote nuevo con la fecha de hoy).
 -->
 <script lang="ts">
   import { catalog } from '../catalog.svelte';
   import { inventory } from '../inventory.svelte';
+  import { shopping } from '../shopping.svelte';
   import {
     formatQty,
     isoInDays,
@@ -35,6 +37,7 @@
 
   /** Alta directa en el inventario con los datos del catálogo, con Deshacer. */
   async function addToInventory(p: Product) {
+    const isLot = inventory.lotsOf(p).length > 0;
     try {
       const item = await inventory.create({
         name: p.name,
@@ -46,7 +49,7 @@
         expiry_date: p.expiry_days === null ? null : isoInDays(p.expiry_days),
         notes: null,
       });
-      toast.show(`«${p.name}» añadido al inventario`, {
+      toast.show(`«${p.name}» añadido al inventario${isLot ? ' (lote nuevo)' : ''}`, {
         label: 'Deshacer',
         run: () => inventory.remove(item),
       });
@@ -83,6 +86,7 @@
     <ul class="list">
       {#each visible as p (p.id)}
         {@const l = loc(p)}
+        {@const listed = shopping.has(p.name)}
         <li class="row">
           <button class="body" onclick={() => dialog.open(p)} aria-label="Editar {p.name}">
             <span class="name">{p.name}</span>
@@ -94,6 +98,13 @@
               {#if alertLabel(p)}<span>🔔 {alertLabel(p)}</span>{/if}
             </span>
           </button>
+          <button
+            class="round cart"
+            class:listed
+            aria-label={listed ? `${p.name} ya está en la compra` : `Añadir ${p.name} a la compra`}
+            title={listed ? 'Ya está en la lista de la compra' : 'Añadir a la lista de la compra'}
+            onclick={() => shopping.addProduct(p.name)}>🛒</button
+          >
           <button
             class="round"
             aria-label="Añadir {p.name} al inventario"
@@ -148,6 +159,14 @@
     gap: 4px 10px;
     font-size: 0.8rem;
     color: var(--text-muted);
+  }
+  .cart {
+    font-size: 1.05rem;
+  }
+  /* Ya en la lista: botón "encendido" (sigue pulsable: avisa de que ya está). */
+  .cart.listed {
+    background: var(--accent);
+    border-color: var(--accent);
   }
   .hint {
     text-align: center;

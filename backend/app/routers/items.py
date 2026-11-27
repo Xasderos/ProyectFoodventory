@@ -45,7 +45,9 @@ def list_items(
 
 @router.post("", response_model=ItemRead, status_code=status.HTTP_201_CREATED)
 def create_item(data: ItemCreate, db: DB):
-    item = Item(**data.model_dump(exclude={"full_quantity"}))
+    item = Item(**data.model_dump(exclude={"full_quantity", "added_on"}))
+    if data.added_on:  # "Deshacer" un borrado conserva la fecha del lote
+        item.added_on = data.added_on
     item.full_quantity = max(data.full_quantity or 0, data.quantity)
     db.add(item)
     shopping.sync_item(db, item)
@@ -90,7 +92,6 @@ def adjust_quantity(item_id: int, data: QuantityAdjust, db: DB):
 @router.delete("/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_item(item_id: int, db: DB):
     item = _get_or_404(db, item_id)
-    shopping.on_item_deleted(db, item.id)
-    db.delete(item)
+    shopping.delete_item(db, item)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

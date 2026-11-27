@@ -2,7 +2,7 @@
 // aplica el backend; aquí solo recargamos tras cualquier cambio del inventario (inventory.svelte.ts).
 import { api } from './api';
 import { inventory } from './inventory.svelte';
-import { formatQty, unitLabel } from './labels';
+import { formatQty, productKey, unitLabel } from './labels';
 import { toast } from './toast.svelte';
 import type { Item, ShoppingEntry } from './types';
 
@@ -10,10 +10,13 @@ class Shopping {
   entries = $state<ShoppingEntry[]>([]);
   loaded = $state(false);
 
-  /** item_id → entrada, para marcar en el inventario qué está ya en la lista. */
-  byItem = $derived(
-    new Map(this.entries.filter((e) => e.item_id !== null).map((e) => [e.item_id!, e])),
-  );
+  /** clave de producto (nombre) → entrada: marca en inventario/catálogo qué está ya en la lista
+   * (vale para todos los lotes y también para entradas de texto libre con el mismo nombre). */
+  byKey = $derived(new Map(this.entries.map((e) => [productKey(e.name), e])));
+
+  has(name: string): boolean {
+    return this.byKey.has(productKey(name));
+  }
 
   async load() {
     try {
@@ -29,6 +32,23 @@ class Shopping {
     const entry = await api.addShopping({ name });
     this.upsert(entry);
     return entry;
+  }
+
+  /** Desde el catálogo: por nombre (se vincula al inventario si existe), con Deshacer. */
+  async addProduct(name: string) {
+    if (this.has(name)) return toast.show(`«${name}» ya está en la lista de la compra`, null, 2500);
+    try {
+      const entry = await this.addByName(name);
+      toast.show(`«${name}» añadido a la compra`, {
+        label: 'Deshacer',
+        run: async () => {
+          await api.deleteShopping(entry.id);
+          await this.load();
+        },
+      });
+    } catch (e) {
+      toast.show(`No se pudo añadir: ${(e as Error).message}`);
+    }
   }
 
   async addItem(item: Item) {
@@ -63,7 +83,8 @@ class Shopping {
     });
   }
 
-  /** Marcar como comprado: si está vinculado, suma la cantidad al inventario. */
+  /** Marcar como comprado: si está vinculado, entra en el inventario (lote nuevo con la fecha de
+   * hoy si aún quedaba, o repone el lote agotado). */
   async purchase(entry: ShoppingEntry) {
     this.entries = this.entries.filter((e) => e.id !== entry.id);
     let out;
@@ -74,23 +95,31 @@ class Shopping {
       toast.show(`No se pudo marcar: ${(e as Error).message}`);
       return;
     }
-    if (out.item) inventory.replace(out.item);
+    const { item, added, created } = out;
+    if (item) inventory.replace(item);
     await this.load(); // puede haber vuelto a entrar si sigue "bajo"
     const msg =
-      out.item && out.added
-        ? `${out.item.name}: +${formatQty(out.added)} ${unitLabel(out.item.unit)} al inventario`
+      item && added
+        ? `${item.name}: +${formatQty(added)} ${unitLabel(item.unit)} ${created ? '(lote nuevo)' : 'al inventario'}`
         : `«${entry.name}» comprado`;
     toast.show(msg, {
       label: 'Deshacer',
       run: async () => {
-        if (out.item && out.added) inventory.replace(await api.adjustItem(out.item.id, -out.added));
+        if (item && created) {
+          await api.deleteItem(item.id);
+          inventory.drop(item.id);
+        } else if (item && added) inventory.replace(await api.adjustItem(item.id, -added));
         await this.restore(entry);
       },
     });
   }
 
   private async restore(entry: ShoppingEntry) {
-    await api.addShopping({ name: entry.name, item_id: entry.item_id, quantity: entry.quantity });
+    await api.addShopping({
+      name: entry.name,
+      item_id: entry.item_id,
+      quantity: entry.quantity,
+    });
     await this.load();
   }
 

@@ -3,14 +3,13 @@
 - remember(): llamar tras el alta o la edición (diálogo) de un Item. Los +/− y las compras NO
   cuentan: solo cambian existencias, no el "modelo" del producto.
 - La cantidad habitual es full_quantity (lo que se añadió / el último 100 % fijado a mano).
-- La vida útil se guarda en días (expiry_date − fecha de alta del Item).
+- La vida útil se guarda en días (expiry_date − fecha de compra del lote, added_on).
 """
-
-from datetime import date
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.config import today
 from app.models import Item, Product
 
 
@@ -25,13 +24,12 @@ def find(db: Session, name: str) -> Product | None:
 def expiry_days(item: Item) -> int | None:
     if item.expiry_date is None:
         return None
-    start = item.created_at.date() if item.created_at else date.today()
-    days = (item.expiry_date - start).days
+    days = (item.expiry_date - (item.added_on or today())).days
     return days if days >= 0 else None
 
 
 def remember(db: Session, item: Item) -> Product:
-    db.flush()  # created_at disponible en altas
+    db.flush()  # added_on disponible en altas
     product = find(db, item.name)
     if product is None:
         product = Product(key=key_of(item.name))

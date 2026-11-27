@@ -1,6 +1,8 @@
 """Configuración central. Todo valor ajustable se lee de variables de entorno (prefijo FV_)."""
 
+from datetime import date, datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -24,5 +26,13 @@ class Settings(BaseSettings):
     # Marcar la cookie como Secure (solo se envía por HTTPS). Activar si se sirve con TLS.
     cookie_secure: bool = False
 
+    # Zona horaria de "hoy" (fecha de compra de los lotes, caducidades calculadas en servidor).
+    timezone: str = "Europe/Madrid"
+
 
 settings = Settings()
+
+
+def today() -> date:
+    """Fecha de hoy en la zona horaria del hogar (el contenedor suele ir en UTC)."""
+    return datetime.now(ZoneInfo(settings.timezone)).date()

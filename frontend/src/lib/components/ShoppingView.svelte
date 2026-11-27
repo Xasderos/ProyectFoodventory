@@ -14,11 +14,12 @@
   let name = $state('');
   let busy = $state(false);
 
-  // Sugerencias del campo: productos del inventario que aún no están en la lista.
+  // Sugerencias del campo: productos del inventario que aún no están en la lista. Un nombre por
+  // producto (los lotes comparten nombre: repetirlo rompía el {#each} con clave).
   const suggestions = $derived(
-    inventory.items
-      .filter((i) => !shopping.byItem.has(i.id))
-      .map((i) => i.name)
+    [...inventory.lots.values()]
+      .map((lots) => lots[lots.length - 1].name)
+      .filter((n) => !shopping.has(n))
       .sort((a, b) => a.localeCompare(b, 'es')),
   );
 
