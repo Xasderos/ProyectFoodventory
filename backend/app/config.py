@@ -31,6 +31,11 @@ class Settings(BaseSettings):
     # Idioma(s) de Tesseract para leer tickets (paquete tesseract-ocr-<lang> en la imagen).
     ocr_lang: str = "spa"
 
+    # --- Backups automáticos (services/backup.py) ---
+    # Horas mínimas entre copias y cuántas conservar (0 = desactivados).
+    backup_hours: int = 24
+    backup_keep: int = 14
+
 
 settings = Settings()
 

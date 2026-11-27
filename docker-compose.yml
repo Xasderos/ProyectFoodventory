@@ -1,14 +1,21 @@
-# Despliegue en el servidor:  docker compose up -d --build
+# Despliegue en el servidor (imagen publicada en GHCR por GitHub Actions):
+#   cp .env.example .env  (editar)  &&  docker compose up -d
+# Compilar en el propio servidor en vez de descargar: ver docker-compose.build.yml.
 services:
   foodventory:
-    build: .
-    image: foodventory:latest
+    image: ${FV_IMAGE:-ghcr.io/xasderos/proyectfoodventory:latest}
     container_name: foodventory
     restart: unless-stopped
     ports:
-      - "${FV_PORT:-8080}:8000"
+      # FV_BIND=127.0.0.1 si va detrás de un proxy inverso en el mismo servidor.
+      - "${FV_BIND:-0.0.0.0}:${FV_PORT:-8080}:8000"
     volumes:
-      - ./data:/data # BD SQLite persistente (backup = make backup)
+      - ./data:/data # BD SQLite + data/backups (copias automáticas)
     env_file:
       - path: .env
         required: false
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

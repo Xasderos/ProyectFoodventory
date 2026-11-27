@@ -1,5 +1,5 @@
 # Atajos de desarrollo. `make help` para ver la lista.
-.PHONY: help setup dev-api dev-web test lint check migration up down logs backup
+.PHONY: help setup dev-api dev-web test lint check migration up wait deploy down logs backup
 
 BE = cd backend &&
 PY = .venv/bin
@@ -30,17 +30,33 @@ check: test      ## Todo lo que debe pasar antes de desplegar
 migration:       ## Nueva migración tras cambiar models.py: make migration m="descripcion"
 	$(BE) $(PY)/alembic revision --autogenerate -m "$(m)"
 
-up:              ## Construye y levanta en Docker (en el servidor)
-	mkdir -p data  # si lo crea Docker queda como root y el contenedor (uid 1000) no puede escribir
-	docker compose up -d --build
+# --- Servidor (Docker) ---
+# FV_BUILD=1 en .env ⇒ compila la imagen aquí; si no, descarga la publicada en GHCR.
+FV_BUILD ?= $(shell grep -s '^FV_BUILD=' .env | cut -d= -f2)
+DC = docker compose $(if $(filter 1 true,$(FV_BUILD)),-f docker-compose.yml -f docker-compose.build.yml)
+
+up:              ## Descarga (o compila con FV_BUILD=1) y levanta el contenedor
+ifneq ($(filter 1 true,$(FV_BUILD)),)
+	$(DC) up -d --build
+else
+	$(DC) pull && $(DC) up -d
+endif
+
+wait:            ## Espera a que el contenedor esté healthy (máx. 2 min)
+	@for i in $$(seq 60); do \
+	  s=$$(docker inspect -f '{{.State.Health.Status}}' foodventory 2>/dev/null); \
+	  [ "$$s" = healthy ] && echo "foodventory: healthy" && exit 0; sleep 2; \
+	done; echo "foodventory no arranca (estado: $$s). Ver: make logs" >&2; exit 1
+
+deploy:          ## Actualiza: git pull + up + espera a healthy
+	git pull --ff-only
+	$(MAKE) up wait  # nuevo make: usa el Makefile recién descargado
 
 down:            ## Para el contenedor
-	docker compose down
+	$(DC) down
 
 logs:            ## Logs del contenedor
-	docker compose logs -f --tail=100
+	$(DC) logs -f --tail=100
 
-backup:          ## Copia consistente de la BD a ./backups (con la app en marcha)
-	mkdir -p backups
-	docker compose exec -T foodventory python -c "import sqlite3; s=sqlite3.connect('/data/foodventory.db'); d=sqlite3.connect('/data/backup.db'); s.backup(d); d.close()"
-	mv data/backup.db backups/foodventory-$$(date +%F_%H%M).db
+backup:          ## Copia la BD ahora a data/backups (además de las automáticas)
+	$(DC) exec -T -u "$$(stat -c %u:%g data)" foodventory python -m app.services.backup

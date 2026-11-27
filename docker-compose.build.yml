@@ -1,0 +1,7 @@
+# Compilar la imagen localmente en vez de descargarla de GHCR:
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+# (o FV_BUILD=1 en .env y usar make up / make deploy)
+services:
+  foodventory:
+    image: foodventory:local
+    build: .
