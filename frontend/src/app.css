@@ -13,6 +13,7 @@
   --danger-bg: #fde7e5;
   --info: #1d5fa8;
   --info-bg: #e3eefb;
+  --ok-bg: #e2f3e8;
   /* Avisos de caducidad: amarillo ≤7 días · naranja ≤3 · rojo ≤1 / caducado */
   --exp-yellow: #6f5600;
   --exp-yellow-bg: #fff4b8;
@@ -62,6 +63,7 @@
     --danger-bg: #3d1a17;
     --info: #8cbcf5;
     --info-bg: #17283d;
+    --ok-bg: #173224;
     --exp-yellow: #ffe066;
     --exp-yellow-bg: #39330e;
     --exp-orange: #ffad70;
@@ -267,6 +269,19 @@ textarea {
 .badge.expired {
   background: var(--exp-red);
   color: var(--surface);
+}
+/* Abierto: verde ≤2 días, amarillo 3–4, rojo ≥5 (labels.ts openedInfo). */
+.badge.open-fresh {
+  background: var(--ok-bg);
+  color: var(--accent);
+}
+.badge.open-yellow {
+  background: var(--exp-yellow-bg);
+  color: var(--exp-yellow);
+}
+.badge.open-red {
+  background: var(--exp-red-bg);
+  color: var(--exp-red);
 }
 .badge.low {
   background: var(--info-bg);

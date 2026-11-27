@@ -37,3 +37,37 @@ def test_consume_never_below_zero_and_triggers_shopping(client):
 def test_consume_unknown_lot_404(client):
     r = client.post("/api/consumption", json={"lots": [{"item_id": 99, "quantity": 1}]})
     assert r.status_code == 404
+
+
+def test_minus_button_logs_and_plus_same_day_cancels(client):
+    a = _lot(client, 5)
+    client.post(f"/api/items/{a['id']}/adjust", json={"delta": -1})
+    client.post(f"/api/items/{a['id']}/adjust", json={"delta": -2})
+    [row] = client.get("/api/consumption").json()  # una fila por lote y día
+    assert (row["quantity"], row["source"]) == (3, "button")
+    client.post(f"/api/items/{a['id']}/adjust", json={"delta": 1})  # corrección
+    assert client.get("/api/consumption").json()[0]["quantity"] == 2
+    client.post(f"/api/items/{a['id']}/adjust", json={"delta": 5})  # repone de más: fila fuera
+    assert client.get("/api/consumption").json() == []
+
+
+def test_adjust_without_track_and_clamped_at_zero(client):
+    a = _lot(client, 1)
+    client.post(f"/api/items/{a['id']}/adjust", json={"delta": -1, "track": False})
+    assert client.get("/api/consumption").json() == []
+    client.post(f"/api/items/{a['id']}/adjust", json={"delta": 3, "track": False})
+    client.post(f"/api/items/{a['id']}/adjust", json={"delta": -10})
+    assert client.get("/api/consumption").json()[0]["quantity"] == 3  # solo lo que había
+
+
+def test_thrown_away_logs_waste_and_undo_removes(client):
+    a = _lot(client, 2, expiry_date="2000-01-01")
+    client.get("/api/items")  # lo marca caducado
+    client.post(f"/api/items/{a['id']}/resolve-expired", json={"keep": False})
+    [row] = client.get("/api/consumption").json()
+    assert (row["quantity"], row["source"]) == (2, "waste")
+    client.post(
+        f"/api/items/{a['id']}/restore-expired",
+        json={"expired_qty": 2, "expiry_date": "2000-01-01"},
+    )
+    assert client.get("/api/consumption").json() == []

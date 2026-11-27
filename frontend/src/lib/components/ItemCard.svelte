@@ -7,6 +7,7 @@
   Modo grupo (`group` = lotes visibles de un producto): total, caducidad más próxima y aviso del
   producto; tocar despliega los lotes; − gasta primero lo que caduca antes (FEFO); solo desliza ←.
   `nested` = lote dentro de un grupo desplegado: su propio «Agotado», sin repetir el aviso del grupo.
+  «Abrir» marca abierto el lote que se gasta primero; luego la etiqueta 📭 cambia de color con los días.
 -->
 <script lang="ts">
   import { inventory } from '../inventory.svelte';
@@ -16,6 +17,8 @@
     isLow,
     LOCATIONS,
     LONG_PRESS_FACTOR,
+    openedInfo,
+    openLot,
     pluralLots,
     productKey,
     shortDate,
@@ -69,6 +72,10 @@
   const pct = $derived(
     stockPercent({ quantity: qty, full_quantity: shown.reduce((s, l) => s + l.full_quantity, 0) }),
   );
+  // Abierto: el lote de esta tarjeta o, en grupo/suelta, el abierto hace más tiempo.
+  const openedLot = $derived(nested ? openLot([item]) : openLot(shown));
+  const opened = $derived(openedInfo(openedLot?.opened_on ?? null));
+  const canOpen = $derived(!nested && !openedLot && qty > 0);
   const locs = $derived(
     LOCATIONS.filter((l) => shown.some((i) => i.location === l.value)),
   );
@@ -217,10 +224,21 @@
         {#if expiry.text && item.expired_qty === null}<span class="badge {expiry.state}"
             >{expiry.text}</span
           >{/if}
+        {#if opened}<span class="badge open-{opened.state}">📭 {opened.text}</span>{/if}
         {#if lowText}<span class="badge low">{lowText}</span>{/if}
         {#if inList && !nested}<span title="En la lista de la compra">🛒</span>{/if}
       </span>
     </button>
+
+    {#if canOpen}
+      <button
+        class="open-btn"
+        data-noswipe
+        aria-label="Abrir {item.name}"
+        title="Marcar como abierto (el lote que se gasta primero)"
+        onclick={() => inventory.open(shown)}>Abrir</button
+      >
+    {/if}
 
     <div class="qty" data-noswipe>
       <button
@@ -331,6 +349,16 @@
   }
   .caret.open {
     transform: rotate(90deg);
+  }
+  .open-btn {
+    flex: none;
+    min-height: 40px;
+    padding: 0 10px;
+    border: 1px dashed var(--border);
+    border-radius: 999px;
+    background: none;
+    color: var(--text-muted);
+    font-size: 0.8rem;
   }
   .card.dragging {
     transition: none;

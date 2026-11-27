@@ -20,6 +20,7 @@ export interface ItemInput {
 export type ItemCreateInput = ItemInput & {
   full_quantity?: number;
   added_on?: string;
+  opened_on?: string | null;
 };
 
 export interface Item extends ItemInput {
@@ -27,6 +28,7 @@ export interface Item extends ItemInput {
   full_quantity: number; // 100 % del aviso; lo gestiona el backend
   added_on: string; // fecha de compra del lote (ISO). Mismo nombre = lotes del mismo producto
   expired_qty: number | null; // != null: dado por agotado al caducar (aviso «Caducado»)
+  opened_on: string | null; // abierto desde (ISO); null = cerrado
   created_at: string;
   updated_at: string;
 }
@@ -77,14 +79,17 @@ export interface Product extends ProductInput {
   updated_at: string;
 }
 
-/** Registro del historial de consumo (lo gastado de un lote). */
+/** voice = gastar por voz · button = − de las tarjetas · waste = «Tirado» (caducado). */
+export type ConsumptionSource = 'voice' | 'button' | 'waste';
+
+/** Registro del historial de consumo (lo gastado o tirado de un lote). */
 export interface Consumption {
   id: number;
   item_id: number | null;
   name: string;
   quantity: number;
   unit: Unit;
-  source: string; // 'voice'
+  source: ConsumptionSource;
   consumed_on: string; // ISO
   created_at: string;
 }
@@ -92,6 +97,26 @@ export interface Consumption {
 export interface ConsumeOut {
   items: Item[];
   entries: Consumption[];
+}
+
+/** Ingrediente de receta. quantity null = básico «al gusto» (no cuenta como que falta). */
+export interface RecipeIngredient {
+  name: string;
+  alts: string[]; // alternativas válidas («Leche entera» por «Leche semidesnatada»)
+  quantity: number | null;
+  unit: Unit | null;
+}
+
+export interface Recipe {
+  id: number;
+  name: string;
+  servings: number; // raciones de las cantidades
+  minutes: number | null;
+  category: string | null;
+  ingredients: RecipeIngredient[];
+  steps: string[];
+  favorite: boolean;
+  builtin: boolean;
 }
 
 /** Línea interpretada de un ticket (OCR); el usuario la revisa antes de añadir. */

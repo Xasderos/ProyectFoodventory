@@ -1,0 +1,618 @@
+# Recetas predeterminadas (services/recipes.py). Se sincronizan al arrancar.
+# `## Nombre | raciones | minutos | categoría`
+# `Ingrediente / Alternativa | cantidad unidad` (unidad: unit g kg ml l). Sin cantidad = básico.
+# Nombres = los del catálogo predeterminado (tests/test_recipes.py lo comprueba).
+# `> paso`
+
+## Tortilla de patatas | 4 | 45 | Huevos
+Huevos | 6 unit
+Patata | 700 g
+Cebolla | 150 g
+Aceite de oliva | 250 ml
+Sal
+> Pela y corta las patatas y la cebolla en láminas finas.
+> Póchalas en el aceite a fuego medio unos 20 min, hasta que estén tiernas; escúrrelas.
+> Mézclalas con los huevos batidos y la sal y deja reposar 5 min.
+> Cuaja en la sartén por un lado, dale la vuelta con un plato y termina por el otro.
+
+## Huevos rotos con jamón | 2 | 30 | Huevos
+Patata | 500 g
+Huevos | 4 unit
+Jamón serrano | 100 g
+Aceite de oliva | 200 ml
+Sal
+> Corta las patatas en bastones y fríelas hasta que estén doradas.
+> Fríe los huevos con la yema poco hecha.
+> Sirve los huevos sobre las patatas con el jamón y rómpelos en la mesa.
+
+## Revuelto de champiñones | 2 | 15 | Huevos
+Huevos | 4 unit
+Champiñones | 1 unit
+Aceite de oliva | 20 ml
+Ajo
+Perejil
+Sal
+> Lamina los champiñones y saltéalos con el ajo picado hasta que suelten el agua.
+> Añade los huevos batidos con sal y remueve a fuego suave hasta que cuajen.
+> Termina con perejil picado.
+
+## Huevos rellenos | 4 | 25 | Huevos
+Huevos | 6 unit
+Atún en aceite | 2 unit
+Mayonesa | 100 g
+Tomate frito
+> Cuece los huevos 10 min, enfríalos y pélalos.
+> Pártelos por la mitad y mezcla las yemas con el atún escurrido y la mitad de la mayonesa.
+> Rellena las claras y cubre con el resto de mayonesa y un poco de tomate.
+
+## Espaguetis a la carbonara | 4 | 20 | Pasta
+Espaguetis | 400 g
+Bacon | 150 g
+Huevos | 3 unit
+Queso rallado / Parmesano | 60 g
+Pimienta negra
+Sal
+> Cuece la pasta en agua con sal.
+> Dora el bacon en tiras en una sartén sin aceite.
+> Bate los huevos con el queso y mucha pimienta.
+> Fuera del fuego, mezcla la pasta escurrida con el bacon y los huevos; añade un poco del agua de cocción para que quede cremosa.
+
+## Espaguetis a la boloñesa | 4 | 40 | Pasta
+Espaguetis | 400 g
+Carne picada mixta / Carne picada de ternera | 400 g
+Tomate triturado | 1 unit
+Cebolla | 100 g
+Zanahoria | 100 g
+Queso rallado | 50 g
+Aceite de oliva | 30 ml
+Orégano
+Sal
+> Pocha la cebolla y la zanahoria picadas en el aceite.
+> Añade la carne, dórala y agrega el tomate y el orégano; cuece 20 min.
+> Cuece la pasta, mézclala con la salsa y sirve con queso.
+
+## Espaguetis con gambas al ajillo | 4 | 20 | Pasta
+Espaguetis | 400 g
+Gambas / Gambas congeladas | 300 g
+Aceite de oliva | 60 ml
+Ajo
+Perejil
+Sal
+> Cuece la pasta en agua con sal.
+> Dora el ajo laminado en el aceite, añade las gambas peladas y saltea 2 min.
+> Mezcla con la pasta y el perejil.
+
+## Macarrones con tomate y chorizo | 4 | 25 | Pasta
+Macarrones | 400 g
+Tomate frito | 1 unit
+Chorizo | 100 g
+Cebolla | 100 g
+Queso rallado | 50 g
+Aceite de oliva | 20 ml
+Sal
+> Cuece los macarrones en agua con sal.
+> Sofríe la cebolla picada, añade el chorizo en dados y después el tomate.
+> Mezcla con la pasta, cubre con queso y gratina unos minutos.
+
+## Lasaña de carne | 6 | 75 | Pasta
+Placas de lasaña | 1 unit
+Carne picada mixta / Carne picada de ternera | 500 g
+Tomate triturado | 1 unit
+Cebolla | 150 g
+Leche semidesnatada / Leche entera / Leche desnatada | 750 ml
+Mantequilla | 60 g
+Harina de trigo | 60 g
+Queso rallado | 100 g
+Aceite de oliva | 30 ml
+Sal
+Pimienta negra
+> Sofríe la cebolla, añade la carne y luego el tomate; cuece 15 min.
+> Bechamel: derrite la mantequilla, tuesta la harina y añade la leche poco a poco sin dejar de remover.
+> Monta capas de placas, carne y bechamel; termina con bechamel y queso.
+> Hornea a 190 °C unos 30 min.
+
+## Ensalada de pasta | 4 | 20 | Pasta
+Macarrones | 300 g
+Atún en aceite | 2 unit
+Maíz dulce | 1 unit
+Tomate | 200 g
+Huevos | 2 unit
+Aceitunas | 50 g
+Aceite de oliva | 30 ml
+Sal
+> Cuece la pasta y los huevos; enfría ambos.
+> Mezcla con el atún, el maíz, el tomate en dados, las aceitunas y el huevo picado.
+> Aliña con aceite y sal.
+
+## Lentejas estofadas | 4 | 60 | Legumbres
+Lentejas | 300 g
+Chorizo | 100 g
+Patata | 300 g
+Zanahoria | 150 g
+Cebolla | 100 g
+Pimiento verde | 1 unit
+Aceite de oliva | 30 ml
+Ajo
+Pimentón dulce
+Laurel
+Sal
+> Sofríe la cebolla, el pimiento y el ajo picados; añade el pimentón.
+> Agrega las lentejas, la zanahoria, el chorizo y el laurel; cubre con agua y cuece 30 min.
+> Añade la patata troceada y cuece 15 min más. Sala al final.
+
+## Garbanzos con espinacas | 4 | 30 | Legumbres
+Garbanzos cocidos | 2 unit
+Espinacas frescas / Espinacas congeladas | 300 g
+Aceite de oliva | 30 ml
+Ajo
+Pimentón dulce
+Comino
+Sal
+> Dora el ajo laminado en el aceite y añade las espinacas hasta que se reduzcan.
+> Agrega el pimentón y el comino y, enseguida, los garbanzos escurridos con un poco de agua.
+> Cuece 10 min y sala.
+
+## Alubias con chorizo | 4 | 90 | Legumbres
+Alubias | 400 g
+Chorizo | 150 g
+Morcilla | 1 unit
+Cebolla | 100 g
+Pimiento verde | 1 unit
+Aceite de oliva | 30 ml
+Pimentón dulce
+Laurel
+Sal
+> Deja las alubias en remojo la noche anterior.
+> Cuécelas en agua fría con la cebolla, el pimiento y el laurel a fuego suave 1 h.
+> Añade el chorizo, la morcilla y un sofrito de aceite con pimentón; cuece 20 min más.
+
+## Arroz a la cubana | 4 | 25 | Arroz
+Arroz | 300 g
+Tomate frito | 1 unit
+Huevos | 4 unit
+Plátano | 400 g
+Aceite de oliva | 100 ml
+Ajo
+Sal
+> Cuece el arroz con un diente de ajo y sal; escúrrelo.
+> Fríe los huevos y el plátano en rodajas.
+> Sirve el arroz con el tomate caliente, el huevo y el plátano.
+
+## Paella de pollo | 4 | 60 | Arroz
+Arroz bomba / Arroz | 400 g
+Muslos de pollo / Pechuga de pollo | 600 g
+Judías verdes | 200 g
+Tomate | 150 g
+Caldo de pollo | 1200 ml
+Aceite de oliva | 60 ml
+Pimentón dulce
+Azafrán
+Sal
+> Dora el pollo troceado en la paellera con el aceite; añade las judías y sofríe.
+> Agrega el tomate rallado y el pimentón; añade el caldo caliente y el azafrán.
+> Echa el arroz repartido y cuece 18 min sin remover. Reposa 5 min.
+
+## Arroz con verduras | 4 | 35 | Arroz
+Arroz | 300 g
+Calabacín | 1 unit
+Pimiento rojo | 1 unit
+Zanahoria | 100 g
+Guisantes congelados | 100 g
+Caldo de verduras | 750 ml
+Aceite de oliva | 40 ml
+Sal
+> Sofríe las verduras troceadas en el aceite.
+> Añade el arroz, nacáralo 1 min y agrega el caldo caliente.
+> Cuece 18 min y deja reposar.
+
+## Pollo al ajillo | 4 | 40 | Carne
+Muslos de pollo / Alitas de pollo | 1000 g
+Vino blanco | 150 ml
+Aceite de oliva | 80 ml
+Ajo
+Laurel
+Sal
+> Sala el pollo troceado y dóralo bien en el aceite.
+> Añade los ajos enteros machacados y el laurel; cuando se doren, el vino.
+> Tapa y cuece 20 min a fuego suave.
+
+## Pechuga de pollo con ensalada | 2 | 15 | Carne
+Pechuga de pollo | 400 g
+Lechuga | 1 unit
+Tomate | 200 g
+Cebolla morada / Cebolla | 50 g
+Aceite de oliva | 30 ml
+Vinagre
+Sal
+> Haz las pechugas fileteadas a la plancha con sal.
+> Prepara la ensalada con lechuga, tomate y cebolla; aliña con aceite, vinagre y sal.
+
+## Pollo al curry | 4 | 35 | Carne
+Pechuga de pollo | 600 g
+Leche de coco | 1 unit
+Cebolla | 150 g
+Arroz | 300 g
+Aceite de oliva | 30 ml
+Curry
+Sal
+> Cuece el arroz.
+> Pocha la cebolla, añade el pollo en dados y dóralo; espolvorea el curry.
+> Agrega la leche de coco y cuece 10 min. Sirve con el arroz.
+
+## Fajitas de pollo | 4 | 30 | Carne
+Tortillas de trigo | 1 unit
+Pechuga de pollo | 500 g
+Pimiento rojo | 1 unit
+Pimiento verde | 1 unit
+Cebolla | 150 g
+Aceite de oliva | 30 ml
+Comino
+Pimentón dulce
+Sal
+> Corta el pollo y las verduras en tiras.
+> Saltea las verduras a fuego fuerte, añade el pollo y las especias hasta que se haga.
+> Rellena las tortillas calientes.
+
+## Albóndigas en salsa | 4 | 50 | Carne
+Carne picada mixta / Carne picada de ternera | 500 g
+Huevos | 1 unit
+Pan rallado | 50 g
+Cebolla | 150 g
+Tomate triturado | 1 unit
+Harina de trigo | 30 g
+Vino blanco | 100 ml
+Aceite de oliva | 80 ml
+Ajo
+Perejil
+Sal
+> Mezcla la carne con el huevo, el pan rallado, ajo, perejil y sal; forma bolas.
+> Pásalas por harina y dóralas en el aceite; reserva.
+> En ese aceite pocha la cebolla, añade el vino y el tomate y cuece 10 min.
+> Incorpora las albóndigas y cuece 15 min más.
+
+## Berenjenas rellenas | 4 | 60 | Carne
+Berenjena | 2 unit
+Carne picada mixta / Carne picada de ternera | 300 g
+Cebolla | 100 g
+Tomate frito | 1 unit
+Queso rallado | 80 g
+Aceite de oliva | 30 ml
+Sal
+> Parte las berenjenas a lo largo y ásalas 20 min a 200 °C; vacía la pulpa.
+> Sofríe la cebolla, la carne y la pulpa picada; añade el tomate.
+> Rellena, cubre con queso y gratina 10 min.
+
+## Hamburguesas con patatas | 4 | 25 | Carne
+Hamburguesas | 4 unit
+Pan de hamburguesa | 1 unit
+Patata | 600 g
+Lechuga | 1 unit
+Tomate | 150 g
+Queso en lonchas | 80 g
+Aceite de oliva / Aceite de girasol | 300 ml
+Ketchup
+Sal
+> Fríe las patatas en bastones.
+> Haz las hamburguesas a la plancha y pon el queso encima al final.
+> Monta en el pan con lechuga y tomate.
+
+## Lomo con pimientos | 4 | 25 | Carne
+Lomo de cerdo | 600 g
+Pimiento verde | 2 unit
+Pimiento rojo | 1 unit
+Aceite de oliva | 50 ml
+Ajo
+Sal
+> Fríe los pimientos en tiras a fuego medio hasta que estén tiernos.
+> Haz el lomo fileteado a la plancha con ajo y sal y sirve con los pimientos.
+
+## Costillas al horno con patatas | 4 | 90 | Carne
+Costillas de cerdo | 1200 g
+Patata | 600 g
+Cebolla | 150 g
+Vino blanco | 150 ml
+Aceite de oliva | 50 ml
+Ajo
+Pimentón dulce
+Sal
+> Adoba las costillas con ajo, pimentón, aceite y sal.
+> Ponlas sobre la patata y la cebolla en rodajas y riega con el vino.
+> Hornea a 180 °C 75 min, dándoles la vuelta a mitad.
+
+## Patatas a la riojana | 4 | 50 | Guisos
+Patata | 1000 g
+Chorizo | 200 g
+Cebolla | 100 g
+Pimiento verde | 1 unit
+Aceite de oliva | 40 ml
+Ajo
+Pimentón dulce
+Laurel
+Sal
+> Sofríe la cebolla, el pimiento y el chorizo en rodajas.
+> Añade las patatas «chascadas» y el pimentón; cubre con agua y el laurel.
+> Cuece 25 min a fuego suave hasta que el caldo espese.
+
+## Sopa de fideos | 4 | 25 | Guisos
+Fideos | 150 g
+Caldo de pollo | 1500 ml
+Huevos | 2 unit
+Jamón serrano | 50 g
+> Cuece los huevos 10 min y pícalos.
+> Lleva el caldo a ebullición, añade los fideos y cuece lo que indique el paquete.
+> Sirve con el huevo y el jamón picados.
+
+## Merluza en salsa verde | 4 | 30 | Pescado
+Merluza | 800 g
+Harina de trigo | 20 g
+Vino blanco | 100 ml
+Caldo de pescado | 300 ml
+Aceite de oliva | 50 ml
+Ajo
+Perejil
+Sal
+> Dora el ajo picado en el aceite, añade la harina y luego el vino y el caldo.
+> Pon la merluza salada en la salsa y cuece 6–8 min moviendo la cazuela.
+> Termina con mucho perejil.
+
+## Salmón al horno con verduras | 4 | 35 | Pescado
+Salmón | 600 g
+Patata | 500 g
+Calabacín | 1 unit
+Cebolla | 100 g
+Limón | 120 g
+Aceite de oliva | 40 ml
+Sal
+Pimienta negra
+> Hornea la patata y la cebolla en rodajas con aceite y sal 15 min a 200 °C.
+> Añade el calabacín y el salmón con limón, sal y pimienta; hornea 12 min más.
+
+## Bacalao con tomate | 4 | 35 | Pescado
+Bacalao fresco | 600 g
+Tomate triturado | 1 unit
+Cebolla | 150 g
+Pimiento verde | 1 unit
+Harina de trigo | 30 g
+Aceite de oliva | 80 ml
+Ajo
+Sal
+> Enharina el bacalao y fríelo ligeramente; reserva.
+> Pocha la cebolla, el pimiento y el ajo; añade el tomate y cuece 15 min.
+> Pon el bacalao en la salsa y cuece 5 min.
+
+## Mejillones al vapor | 4 | 15 | Pescado
+Mejillones | 1500 g
+Vino blanco | 100 ml
+Limón | 120 g
+Laurel
+> Limpia los mejillones.
+> Ponlos en una olla con el vino y el laurel, tapa y cuece hasta que se abran (5 min).
+> Sirve con limón.
+
+## Pisto con huevo | 4 | 45 | Verduras
+Calabacín | 1 unit
+Berenjena | 1 unit
+Pimiento rojo | 1 unit
+Pimiento verde | 1 unit
+Cebolla | 150 g
+Tomate triturado | 1 unit
+Huevos | 4 unit
+Aceite de oliva | 60 ml
+Sal
+> Pocha la cebolla y los pimientos en dados; añade la berenjena y el calabacín.
+> Agrega el tomate y cuece 20 min a fuego suave.
+> Sirve con un huevo frito por persona.
+
+## Judías verdes con patatas | 4 | 30 | Verduras
+Judías verdes | 500 g
+Patata | 400 g
+Aceite de oliva | 40 ml
+Ajo
+Pimentón dulce
+Sal
+> Cuece las judías y la patata troceadas en agua con sal 15 min.
+> Escurre y saltea con un refrito de ajo, aceite y pimentón.
+
+## Brócoli salteado con ajo | 2 | 15 | Verduras
+Brócoli | 1 unit
+Aceite de oliva | 30 ml
+Ajo
+Sal
+> Cuece el brócoli en ramilletes 4 min y escúrrelo.
+> Saltéalo con el ajo laminado y el aceite 3 min; sala.
+
+## Crema de calabacín | 4 | 30 | Verduras
+Calabacín | 3 unit
+Patata | 200 g
+Cebolla | 100 g
+Nata para cocinar | 100 ml
+Caldo de verduras | 500 ml
+Aceite de oliva | 30 ml
+Sal
+> Pocha la cebolla, añade el calabacín y la patata troceados.
+> Cubre con el caldo y cuece 20 min.
+> Tritura con la nata y sala.
+
+## Crema de calabaza | 4 | 35 | Verduras
+Calabaza | 800 g
+Zanahoria | 150 g
+Cebolla | 100 g
+Patata | 200 g
+Caldo de verduras | 700 ml
+Aceite de oliva | 30 ml
+Sal
+> Pocha la cebolla y añade el resto de verduras troceadas.
+> Cubre con el caldo y cuece 25 min. Tritura y sala.
+
+## Puré de verduras | 4 | 35 | Verduras
+Puerro | 2 unit
+Zanahoria | 200 g
+Patata | 400 g
+Calabacín | 1 unit
+Aceite de oliva | 30 ml
+Sal
+> Rehoga el puerro en el aceite y añade el resto de verduras troceadas.
+> Cubre con agua y cuece 25 min. Tritura y sala.
+
+## Cuscús con verduras | 4 | 20 | Verduras
+Cuscús | 250 g
+Calabacín | 1 unit
+Pimiento rojo | 1 unit
+Zanahoria | 100 g
+Garbanzos cocidos | 1 unit
+Caldo de verduras | 300 ml
+Aceite de oliva | 30 ml
+Comino
+Sal
+> Hidrata el cuscús con el caldo hirviendo, tapa 5 min y desgrana con un tenedor.
+> Saltea las verduras en dados con el comino y añade los garbanzos.
+> Mezcla todo.
+
+## Gazpacho | 4 | 15 | Fríos
+Tomate | 1000 g
+Pepino | 1 unit
+Pimiento verde | 1 unit
+Pan | 50 g
+Aceite de oliva | 80 ml
+Ajo
+Vinagre
+Sal
+> Tritura todo con un vaso de agua fría hasta que quede fino.
+> Cuela si quieres y enfría al menos 1 h.
+
+## Salmorejo | 4 | 15 | Fríos
+Tomate | 1000 g
+Pan | 200 g
+Aceite de oliva | 120 ml
+Huevos | 2 unit
+Jamón serrano | 50 g
+Ajo
+Sal
+> Tritura el tomate con el pan, el ajo y la sal; añade el aceite poco a poco.
+> Enfría y sirve con huevo cocido y jamón picados.
+
+## Ensalada mixta | 2 | 10 | Fríos
+Lechuga | 1 unit
+Tomate | 200 g
+Cebolla | 50 g
+Atún en aceite | 2 unit
+Huevos | 2 unit
+Maíz dulce | 1 unit
+Aceitunas | 50 g
+Aceite de oliva | 30 ml
+Vinagre
+Sal
+> Cuece los huevos 10 min.
+> Mezcla la lechuga, el tomate, la cebolla, el atún, el maíz y las aceitunas.
+> Añade el huevo y aliña.
+
+## Guacamole | 4 | 10 | Fríos
+Aguacate | 3 unit
+Tomate | 150 g
+Cebolla morada / Cebolla | 50 g
+Limón | 60 g
+Sal
+> Machaca el aguacate con el zumo de limón y la sal.
+> Añade el tomate y la cebolla muy picados.
+
+## Croquetas de jamón | 4 | 90 | Picoteo
+Jamón serrano | 150 g
+Leche semidesnatada / Leche entera / Leche desnatada | 1000 ml
+Harina de trigo | 100 g
+Mantequilla | 80 g
+Huevos | 2 unit
+Pan rallado | 150 g
+Aceite de oliva / Aceite de girasol | 500 ml
+Sal
+> Derrite la mantequilla, sofríe el jamón picado y tuesta la harina.
+> Añade la leche caliente poco a poco y remueve 15 min hasta tener una masa espesa. Enfría.
+> Forma las croquetas, pásalas por huevo y pan rallado y fríelas.
+
+## Pizza casera | 2 | 30 | Picoteo
+Masa de pizza | 1 unit
+Tomate frito | 1 unit
+Mozzarella | 1 unit
+Jamón cocido | 100 g
+Champiñones / Champiñones en lata | 1 unit
+Orégano
+> Extiende la masa y cubre con tomate.
+> Añade la mozzarella, el jamón y los champiñones; espolvorea orégano.
+> Hornea a 220 °C unos 12 min.
+
+## Sándwich mixto | 2 | 10 | Desayunos
+Pan de molde | 150 g
+Jamón cocido | 80 g
+Queso en lonchas | 80 g
+Mantequilla | 20 g
+> Monta los sándwiches con jamón y queso.
+> Unta el exterior con mantequilla y dóralos en la sartén por ambos lados.
+
+## Tostadas con tomate | 2 | 5 | Desayunos
+Pan | 150 g
+Tomate | 200 g
+Aceite de oliva | 20 ml
+Sal
+> Tuesta el pan, ralla el tomate encima y aliña con aceite y sal.
+
+## Gachas de avena | 2 | 10 | Desayunos
+Copos de avena | 100 g
+Leche semidesnatada / Leche entera / Leche desnatada | 500 ml
+Plátano | 150 g
+Miel
+Canela
+> Cuece la avena en la leche 5 min removiendo.
+> Sirve con plátano en rodajas, miel y canela.
+
+## Batido de plátano | 2 | 5 | Desayunos
+Plátano | 300 g
+Leche semidesnatada / Leche entera / Leche desnatada | 400 ml
+Miel
+> Tritura todo bien frío.
+
+## Tortitas | 4 | 20 | Postres
+Harina de trigo | 125 g
+Leche semidesnatada / Leche entera / Leche desnatada | 250 ml
+Huevos | 2 unit
+Mantequilla | 20 g
+Azúcar | 20 g
+> Bate todo hasta tener una masa lisa y deja reposar 10 min.
+> Haz las tortitas en una sartén untada con mantequilla, 1 min por lado.
+
+## Bizcocho de yogur | 8 | 50 | Postres
+Yogur natural | 1 unit
+Harina de trigo | 375 g
+Azúcar | 250 g
+Huevos | 3 unit
+Aceite de oliva / Aceite de girasol | 100 ml
+Levadura | 16 g
+> Usa el vaso del yogur como medida: 3 de harina, 2 de azúcar y 1 de aceite.
+> Bate los huevos con el azúcar, añade el yogur y el aceite y, al final, la harina con la levadura.
+> Hornea a 180 °C unos 35 min.
+
+## Arroz con leche | 4 | 50 | Postres
+Arroz | 150 g
+Leche semidesnatada / Leche entera / Leche desnatada | 1000 ml
+Azúcar | 120 g
+Canela
+Limón
+> Cuece el arroz en la leche con la canela en rama y la piel de limón, a fuego suave, 40 min removiendo.
+> Añade el azúcar al final, cuece 5 min y sirve con canela molida.
+
+## Natillas | 4 | 25 | Postres
+Leche semidesnatada / Leche entera / Leche desnatada | 500 ml
+Huevos | 4 unit
+Azúcar | 100 g
+Harina de trigo | 20 g
+Canela
+> Calienta la leche con la canela.
+> Bate las yemas con el azúcar y la harina, añade la leche y cuece a fuego suave sin hervir hasta que espese.
+> Reparte en cuencos y enfría.
+
+## Macedonia | 4 | 15 | Postres
+Manzana | 300 g
+Plátano | 300 g
+Naranja | 400 g
+Fresas | 250 g
+Azúcar
+> Trocea la fruta, exprime una naranja por encima y mezcla.
+> Enfría antes de servir.

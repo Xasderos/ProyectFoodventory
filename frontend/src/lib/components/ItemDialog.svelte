@@ -18,6 +18,7 @@
     LOW_ALERTS,
     lowThreshold,
     norm,
+    openedInfo,
     productKey,
     shortDate,
     unitLabel,
@@ -195,6 +196,13 @@
 
   const inList = $derived(editing ? shopping.has(editing.name) : false);
 
+  // Lote abierto (estado en vivo: «Marcar como cerrado» lo cambia sin cerrar el diálogo).
+  const openedNow = $derived.by(() => {
+    const lot = editing && inventory.items.find((i) => i.id === editing!.id);
+    const info = lot ? openedInfo(lot.opened_on) : null;
+    return lot && info ? { lot, info } : null;
+  });
+
   async function addToShopping() {
     if (!editing) return;
     try {
@@ -231,6 +239,16 @@
         oninput={(e) => onNameInput(e.currentTarget.value)}
       />
     </label>
+    {#if openedNow}
+      <p class="catalog-line opened">
+        <span class="badge open-{openedNow.info.state}">📭 {openedNow.info.text}</span>
+        <button
+          type="button"
+          class="link muted"
+          onclick={() => inventory.setOpened(openedNow.lot, null)}>Marcar como cerrado</button
+        >
+      </p>
+    {/if}
     {#if fromCatalog}
       <p class="catalog-line">
         <span>📋 Datos de tu catálogo: revísalos y añade.</span>

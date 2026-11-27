@@ -1,8 +1,11 @@
-<!-- Contenedor: comprueba acceso, carga datos y muestra la vista según la URL (#/, #/compra, #/productos). -->
+<!-- Contenedor: comprueba acceso, carga datos y muestra la vista según la URL
+     (#/, #/compra, #/recetas, #/consumo, #/productos). -->
 <script lang="ts">
+  import ConsumptionView from './lib/components/ConsumptionView.svelte';
   import InventoryView from './lib/components/InventoryView.svelte';
   import Login from './lib/components/Login.svelte';
   import ProductsView from './lib/components/ProductsView.svelte';
+  import RecipesView from './lib/components/RecipesView.svelte';
   import ShoppingView from './lib/components/ShoppingView.svelte';
   import Toast from './lib/components/Toast.svelte';
   import { auth } from './lib/auth.svelte';
@@ -38,6 +41,10 @@
   <Login />
 {:else if ui.view === 'shopping'}
   <ShoppingView />
+{:else if ui.view === 'recipes'}
+  <RecipesView />
+{:else if ui.view === 'consumption'}
+  <ConsumptionView />
 {:else if ui.view === 'products'}
   <ProductsView />
 {:else}

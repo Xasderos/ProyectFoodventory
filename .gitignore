@@ -15,4 +15,5 @@ backend/data/
 # Contexto de IA (no versionar)
 CLAUDE.md
 context.md
+ctx/
 .claude/

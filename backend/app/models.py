@@ -55,6 +55,8 @@ class Item(Base):
     # Cantidad que tenía al darse por agotado por caducidad (services/shopping.expire_lots).
     # Mientras no sea None se muestra el aviso «Caducado»; se limpia al tocar la cantidad.
     expired_qty: Mapped[float | None] = mapped_column(Float)
+    # Fecha en que se abrió el lote (botón «Abrir»). None = cerrado. Se limpia al reponerlo.
+    opened_on: Mapped[date | None] = mapped_column(Date)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_now, onupdate=_now
@@ -111,9 +113,15 @@ class Product(Base):
     )
 
 
+class ConsumptionSource(enum.StrEnum):
+    voice = "voice"  # gastar por voz (POST /api/consumption)
+    button = "button"  # − de las tarjetas (adjust); + el mismo día lo descuenta
+    waste = "waste"  # «Tirado» (caducado)
+
+
 class Consumption(Base):
-    """Historial de consumo: lo gastado de cada lote (de momento, al gastar por voz). Base del
-    futuro «historial de consumo». El nombre y la unidad se copian: el lote puede borrarse."""
+    """Historial de consumo: lo gastado (o tirado) de cada lote. Base de la vista Consumo y de las
+    futuras compras sugeridas. El nombre y la unidad se copian: el lote puede borrarse."""
 
     __tablename__ = "consumption"
 
@@ -122,9 +130,31 @@ class Consumption(Base):
     name: Mapped[str] = mapped_column(String(120), index=True)
     quantity: Mapped[float] = mapped_column(Float)
     unit: Mapped[Unit] = mapped_column(Enum(Unit, native_enum=False, length=10))
-    source: Mapped[str] = mapped_column(String(20), default="voice")  # voice | (futuro) button…
+    source: Mapped[str] = mapped_column(String(20), default="voice")  # ConsumptionSource
     consumed_on: Mapped[date] = mapped_column(Date, default=today, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class Recipe(Base):
+    """Receta. Las predeterminadas (app/content/recipes_es.txt, builtin) se sincronizan al arrancar
+    (services/recipes.py) conservando `favorite`. Ingredientes: lista JSON de
+    {name, alts, quantity, unit}; quantity None = básico «al gusto» (no cuenta como que falta)."""
+
+    __tablename__ = "recipes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    key: Mapped[str] = mapped_column(String(120), unique=True)
+    name: Mapped[str] = mapped_column(String(120))
+    servings: Mapped[int] = mapped_column(Integer, default=4)
+    minutes: Mapped[int | None] = mapped_column(Integer)
+    category: Mapped[str | None] = mapped_column(String(60))
+    ingredients: Mapped[list[dict]] = mapped_column(JSON, default=list)
+    steps: Mapped[list[str]] = mapped_column(JSON, default=list)
+    favorite: Mapped[bool] = mapped_column(Boolean, default=False)
+    builtin: Mapped[bool] = mapped_column(Boolean, default=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, onupdate=_now
+    )
 
 
 class Meta(Base):

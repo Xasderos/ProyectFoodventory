@@ -3,22 +3,33 @@
   import { alerts } from '../alerts.svelte';
   import { auth } from '../auth.svelte';
   import { shopping } from '../shopping.svelte';
-  import { ui } from '../ui.svelte';
+  import { ui, type View } from '../ui.svelte';
   import AlertsDialog from './AlertsDialog.svelte';
 
   let alertsDialog: AlertsDialog;
+
+  const SECTIONS: { view: View; href: string; icon: string; label: string }[] = [
+    { view: 'inventory', href: '#/', icon: '🧺', label: 'Inventario' },
+    { view: 'shopping', href: '#/compra', icon: '🛒', label: 'Compra' },
+    { view: 'recipes', href: '#/recetas', icon: '🍳', label: 'Recetas' },
+    { view: 'consumption', href: '#/consumo', icon: '📊', label: 'Consumo' },
+    { view: 'products', href: '#/productos', icon: '🏷️', label: 'Productos' },
+  ];
   const n = $derived(alerts.list.length);
 </script>
 
 <div class="bar">
   <img src="/icon.svg" alt="" width="28" height="28" />
   <nav aria-label="Secciones">
-    <a href="#/" aria-current={ui.view === 'inventory' ? 'page' : undefined}>Inventario</a>
-    <a href="#/compra" aria-current={ui.view === 'shopping' ? 'page' : undefined}>
-      Compra
-      {#if shopping.entries.length}<span class="pill">{shopping.entries.length}</span>{/if}
-    </a>
-    <a href="#/productos" aria-current={ui.view === 'products' ? 'page' : undefined}>Productos</a>
+    {#each SECTIONS as sec (sec.view)}
+      <a href={sec.href} aria-current={ui.view === sec.view ? 'page' : undefined}>
+        <span class="ico" aria-hidden="true">{sec.icon}</span>
+        <span class="lbl">{sec.label}</span>
+        {#if sec.view === 'shopping' && shopping.entries.length}<span class="pill"
+            >{shopping.entries.length}</span
+          >{/if}
+      </a>
+    {/each}
   </nav>
   <button
     class="bell lvl-{alerts.top}"
@@ -46,13 +57,15 @@
     flex: 1;
     display: flex;
     gap: var(--sp-4);
+    min-width: 0;
   }
   a {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 6px;
     padding: 6px 0;
-    font-size: 1.15rem;
+    font-size: 1.05rem;
     font-weight: 700;
     color: var(--text-muted);
     text-decoration: none;
@@ -62,19 +75,53 @@
     color: var(--accent);
     border-bottom-color: var(--accent);
   }
-  /* Móvil estrecho: tres secciones + logo + salir caben en 360px */
-  @media (max-width: 420px) {
-    .bar {
-      gap: var(--sp-2);
-    }
+  .ico {
+    font-size: 1rem;
+  }
+  /* Escritorio estrecho: solo etiqueta */
+  @media (max-width: 760px) {
     nav {
       gap: var(--sp-3);
     }
-    a {
-      font-size: 1rem;
+    .ico {
+      display: none;
+    }
+  }
+  /* Móvil: cinco secciones repartidas, icono arriba y etiqueta pequeña debajo */
+  @media (max-width: 560px) {
+    .bar {
+      gap: var(--sp-1);
     }
     img {
       display: none; /* deja sitio a la campana */
+    }
+    nav {
+      justify-content: space-between;
+      gap: 0;
+    }
+    a {
+      flex: 1;
+      flex-direction: column;
+      gap: 0;
+      min-height: 44px;
+      padding: 2px 0;
+      font-size: 0.68rem;
+      font-weight: 600;
+      border-bottom-width: 2px;
+    }
+    .ico {
+      display: block;
+      font-size: 1.2rem;
+      line-height: 1.3;
+    }
+    a .pill {
+      position: absolute;
+      top: -2px;
+      left: calc(50% + 6px);
+      min-width: 18px;
+      line-height: 18px;
+      font-size: 0.7rem;
+      padding: 0 4px;
     }
   }
   .bell {

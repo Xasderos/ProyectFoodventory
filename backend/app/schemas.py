@@ -37,6 +37,7 @@ class ItemCreate(ItemBase):
     # Solo para "Deshacer" un borrado; si se omiten: full = quantity, fecha de compra = hoy.
     full_quantity: float | None = Field(default=None, ge=0)
     added_on: date | None = None
+    opened_on: date | None = None
 
 
 class ItemUpdate(_Normalize):
@@ -75,9 +76,17 @@ class ExpiredRestore(BaseModel):
 
 
 class QuantityAdjust(BaseModel):
-    """Ajuste relativo (+1 / -1 ...) para los botones rápidos. La cantidad nunca baja de 0."""
+    """Ajuste relativo (+1 / -1 ...) para los botones rápidos. La cantidad nunca baja de 0.
+    track: − se apunta como consumo (y + descuenta el de hoy); False en deshacer una compra."""
 
     delta: float
+    track: bool = True
+
+
+class ItemOpen(BaseModel):
+    """Marcar un lote como abierto (fecha) o cerrado (null)."""
+
+    opened_on: date | None
 
 
 class ItemRead(ItemBase):
@@ -87,6 +96,7 @@ class ItemRead(ItemBase):
     full_quantity: float
     added_on: date  # fecha de compra del lote (varios Items con el mismo nombre = lotes)
     expired_qty: float | None = None  # != None: dado por agotado al caducar (aviso «Caducado»)
+    opened_on: date | None = None  # abierto desde (None = cerrado)
     created_at: datetime
     updated_at: datetime
 
@@ -246,6 +256,34 @@ class ConsumeOut(BaseModel):
 
 class ConsumeUndo(BaseModel):
     ids: list[int] = Field(min_length=1, max_length=200)
+
+
+# ---- Recetas ----
+
+
+class RecipeIngredient(BaseModel):
+    name: str
+    alts: list[str] = Field(default_factory=list)  # alternativas («Leche entera» por «… semi»)
+    quantity: float | None = None  # None = básico «al gusto»
+    unit: Unit | None = None
+
+
+class RecipeRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    servings: int
+    minutes: int | None
+    category: str | None
+    ingredients: list[RecipeIngredient]
+    steps: list[str]
+    favorite: bool
+    builtin: bool
+
+
+class RecipeUpdate(BaseModel):
+    favorite: bool
 
 
 # ---- Tickets ----

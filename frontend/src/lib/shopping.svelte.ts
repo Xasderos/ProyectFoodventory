@@ -139,7 +139,7 @@ class Shopping {
     if (item && created) {
       await api.deleteItem(item.id);
       inventory.drop(item.id);
-    } else if (item && added) inventory.replace(await api.adjustItem(item.id, -added));
+    } else if (item && added) inventory.replace(await api.adjustItem(item.id, -added, false));
     await api.addShopping({ name: entry.name, item_id: entry.item_id, quantity: entry.quantity });
     if (reload) await this.load();
   }

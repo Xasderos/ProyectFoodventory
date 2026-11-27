@@ -56,13 +56,14 @@ export function isLow(lots: Stock[]): boolean {
   return t !== null && +lots.reduce((sum, l) => sum + l.quantity, 0).toFixed(3) <= t;
 }
 
-/** Orden de consumo de los lotes (FEFO): primero el que caduca antes (sin fecha al final), luego el
- * comprado antes. El − de un producto agrupado gasta en este orden para no desperdiciar. */
-export function consumeOrder<T extends Pick<Item, 'id' | 'expiry_date' | 'added_on'>>(
-  lots: T[],
-): T[] {
+/** Orden de consumo de los lotes: primero lo abierto (el más antiguo), luego FEFO: el que caduca
+ * antes (sin fecha al final) y el comprado antes. El − de un producto agrupado gasta en este orden. */
+export function consumeOrder<
+  T extends Pick<Item, 'id' | 'expiry_date' | 'added_on'> & { opened_on?: string | null },
+>(lots: T[]): T[] {
   return [...lots].sort(
     (a, b) =>
+      (a.opened_on ?? '9999').localeCompare(b.opened_on ?? '9999') ||
       (a.expiry_date ?? '9999').localeCompare(b.expiry_date ?? '9999') ||
       a.added_on.localeCompare(b.added_on) ||
       a.id - b.id,
@@ -164,6 +165,26 @@ export function expiryInfo(iso: string | null): {
   });
   return { state, text: `Cad. ${date}` };
 }
+
+// ---- Abierto ----
+/** Días abierto → color: verde ≤2, amarillo 3–4, rojo ≥5. */
+export type OpenState = 'fresh' | 'yellow' | 'red';
+
+export function openedInfo(iso: string | null): { state: OpenState; text: string } | null {
+  const n = daysUntil(iso);
+  if (n === null) return null;
+  const days = Math.max(0, -n);
+  return {
+    state: days <= 2 ? 'fresh' : days <= 4 ? 'yellow' : 'red',
+    text: days === 0 ? 'Abierto hoy' : days === 1 ? 'Abierto ayer' : `Abierto hace ${days} días`,
+  };
+}
+
+/** Lote abierto (con existencias) de un producto: el que lleva más tiempo abierto. */
+export const openLot = <T extends Pick<Item, 'quantity' | 'opened_on'>>(lots: T[]): T | undefined =>
+  lots
+    .filter((l) => l.quantity > 0 && l.opened_on)
+    .sort((a, b) => a.opened_on!.localeCompare(b.opened_on!))[0];
 
 /** Vida útil del catálogo en texto: nombre del atajo si coincide ("1 mes"), si no "N días". */
 export function shelfLifeLabel(days: number | null): string {

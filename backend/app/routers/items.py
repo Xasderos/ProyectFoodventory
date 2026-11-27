@@ -13,11 +13,12 @@ from app.schemas import (
     ExpiredResolve,
     ExpiredRestore,
     ItemCreate,
+    ItemOpen,
     ItemRead,
     ItemUpdate,
     QuantityAdjust,
 )
-from app.services import catalog, shopping
+from app.services import catalog, consumption, shopping
 
 router = APIRouter(prefix="/api/items", tags=["items"])
 DB = Annotated[Session, Depends(get_db)]
@@ -94,7 +95,10 @@ def update_item(item_id: int, data: ItemUpdate, db: DB):
 @router.post("/{item_id}/adjust", response_model=ItemRead)
 def adjust_quantity(item_id: int, data: QuantityAdjust, db: DB):
     item = _get_or_404(db, item_id)
-    item.quantity = max(0.0, round(item.quantity + data.delta, 3))
+    before = item.quantity
+    item.quantity = max(0.0, round(before + data.delta, 3))
+    if data.track and (change := round(item.quantity - before, 3)):
+        consumption.track_adjust(db, item, change)
     shopping.sync_item(db, item)
     db.commit()
     db.refresh(item)
@@ -108,6 +112,8 @@ def resolve_expired(item_id: int, data: ExpiredResolve, db: DB):
         raise HTTPException(status.HTTP_409_CONFLICT, "El lote no está marcado como caducado")
     if data.keep:
         item.quantity, item.expiry_date = item.expired_qty, None
+    else:
+        consumption.log_waste(db, item, item.expired_qty)
     item.expired_qty = None
     shopping.sync_item(db, item)
     db.commit()
@@ -119,8 +125,19 @@ def resolve_expired(item_id: int, data: ExpiredResolve, db: DB):
 def restore_expired(item_id: int, data: ExpiredRestore, db: DB):
     """«Deshacer» de resolve-expired: el lote vuelve a quedar agotado con el aviso «Caducado»."""
     item = _get_or_404(db, item_id)
+    consumption.undo_waste(db, item)
     item.quantity, item.expiry_date, item.expired_qty = 0, data.expiry_date, data.expired_qty
     shopping.sync_item(db, item)  # lo mantiene marcado solo si la fecha ya ha pasado
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+@router.post("/{item_id}/open", response_model=ItemRead)
+def open_item(item_id: int, data: ItemOpen, db: DB):
+    """Botón «Abrir» (fecha) o cerrarlo (null). No toca existencias ni catálogo."""
+    item = _get_or_404(db, item_id)
+    item.opened_on = data.opened_on
     db.commit()
     db.refresh(item)
     return item

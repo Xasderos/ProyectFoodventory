@@ -9,6 +9,7 @@ import { catalog } from './catalog.svelte';
 import {
   consumeOrder,
   formatQty,
+  isoInDays,
   MAX_EMPTY_LOTS,
   pluralLots,
   productKey,
@@ -179,6 +180,33 @@ class Inventory {
     const taken = fefo(lots, amount);
     await Promise.all(taken.map(([lot, take]) => this.adjust(lot, -take)));
     return taken;
+  }
+
+  /** Botón «Abrir»: marca como abierto hoy el lote que se gastaría primero (con Deshacer). */
+  async open(lots: Item[]) {
+    const lot = consumeOrder(lots.filter((l) => l.quantity > 0))[0];
+    if (!lot) return;
+    if (await this.setOpened(lot, isoInDays(0)))
+      toast.show(`«${lot.name}» abierto`, {
+        label: 'Deshacer',
+        run: () => this.setOpened(lot, null),
+      });
+  }
+
+  /** Abierto desde `date` (null = cerrado). Optimista; devuelve si se guardó. */
+  async setOpened(lot: Item, date: string | null): Promise<boolean> {
+    const cur = this.items.find((i) => i.id === lot.id);
+    if (!cur) return false;
+    const prev = cur.opened_on;
+    cur.opened_on = date;
+    try {
+      this.replace(await api.openItem(lot.id, date));
+      return true;
+    } catch (e) {
+      cur.opened_on = prev;
+      toast.show(`No se pudo actualizar: ${(e as Error).message}`);
+      return false;
+    }
   }
 
   /** Borra y ofrece "Deshacer" (recrea el lote con los mismos datos y fecha).

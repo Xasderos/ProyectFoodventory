@@ -85,3 +85,18 @@ def test_undo_resolve_expired_restores_warning(client):
         assert r["quantity"] == 0 and r["expired_qty"] == 2 and r["expiry_date"] == yesterday
         [entry] = client.get("/api/shopping").json()
         assert entry["item_id"] == item["id"]
+
+
+def test_open_and_close_lot_cleared_on_restock(client):
+    lot = client.post("/api/items", json={"name": "Nata", "quantity": 1}).json()
+    r = client.post(f"/api/items/{lot['id']}/open", json={"opened_on": "2026-11-20"})
+    assert r.json()["opened_on"] == "2026-11-20"
+    assert (
+        client.post(f"/api/items/{lot['id']}/open", json={"opened_on": None}).json()["opened_on"]
+        is None
+    )
+    client.post(f"/api/items/{lot['id']}/open", json={"opened_on": "2026-11-20"})
+    client.post(f"/api/items/{lot['id']}/adjust", json={"delta": -1})
+    [entry] = client.get("/api/shopping").json()
+    out = client.post(f"/api/shopping/{entry['id']}/purchase", json={}).json()
+    assert out["item"]["id"] == lot["id"] and out["item"]["opened_on"] is None

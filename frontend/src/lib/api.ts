@@ -10,6 +10,7 @@ import type {
   ProductInput,
   PurchaseOut,
   ReceiptOut,
+  Recipe,
   ShoppingEntry,
   ShoppingInput,
 } from './types';
@@ -59,8 +60,11 @@ export const api = {
   createItem: (data: ItemCreateInput) => request<Item>('/items', json('POST', data)),
   updateItem: (id: number, data: Partial<ItemInput>) =>
     request<Item>(`/items/${id}`, json('PATCH', data)),
-  adjustItem: (id: number, delta: number) =>
-    request<Item>(`/items/${id}/adjust`, json('POST', { delta })),
+  // track: el − cuenta como consumo (y un + el mismo día lo descuenta); false al deshacer compras
+  adjustItem: (id: number, delta: number, track = true) =>
+    request<Item>(`/items/${id}/adjust`, json('POST', { delta, track })),
+  openItem: (id: number, opened_on: string | null) =>
+    request<Item>(`/items/${id}/open`, json('POST', { opened_on })),
   deleteItem: (id: number) => request<void>(`/items/${id}`, { method: 'DELETE' }),
   resolveExpired: (id: number, keep: boolean) =>
     request<Item>(`/items/${id}/resolve-expired`, json('POST', { keep })),
@@ -102,6 +106,11 @@ export const api = {
     request<ConsumeOut>('/consumption', json('POST', { lots, source })),
   undoConsume: (ids: number[]) => request<Item[]>('/consumption/undo', json('POST', { ids })),
   listConsumption: (days = 30) => request<Consumption[]>(`/consumption?days=${days}`),
+
+  // Recetas
+  listRecipes: () => request<Recipe[]>('/recipes'),
+  setFavorite: (id: number, favorite: boolean) =>
+    request<Recipe>(`/recipes/${id}`, json('PATCH', { favorite })),
 
   // Acceso
   authStatus: () => request<AuthStatus>('/auth/status'),

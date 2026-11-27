@@ -2,7 +2,7 @@
 import { SvelteSet } from 'svelte/reactivity';
 import type { Location } from './types';
 
-export type View = 'inventory' | 'shopping' | 'products';
+export type View = 'inventory' | 'shopping' | 'recipes' | 'consumption' | 'products';
 export type Tab = Location | 'all';
 
 const LAST_LOCATION_KEY = 'fv:lastLocation';
@@ -17,6 +17,8 @@ function readStorage(key: string): string | null {
 
 const VIEW_HASH: Record<string, View> = {
   '#/compra': 'shopping',
+  '#/recetas': 'recipes',
+  '#/consumo': 'consumption',
   '#/productos': 'products',
 };
 
@@ -25,7 +27,7 @@ function viewFromHash(): View {
 }
 
 class Ui {
-  /** Vista actual, sincronizada con la URL (#/, #/compra, #/productos) para que funcione "atrás". */
+  /** Vista actual, sincronizada con la URL (#/, #/compra, #/recetas, #/consumo, #/productos) para que funcione "atrás". */
   view = $state<View>(viewFromHash());
   tab = $state<Tab>('all');
   query = $state('');
