@@ -6,7 +6,18 @@
 <script lang="ts">
   import { dragScroll } from '../dragScroll';
   import { inventory } from '../inventory.svelte';
-  import { EXPIRY_PRESETS, expiryInfo, formatDate, isoInDays, LOCATIONS, UNITS } from '../labels';
+  import {
+    EXPIRY_PRESETS,
+    expiryInfo,
+    formatDate,
+    formatQty,
+    isoInDays,
+    LOCATIONS,
+    LOW_ALERTS,
+    lowThreshold,
+    unitLabel,
+    UNITS,
+  } from '../labels';
   import { shopping } from '../shopping.svelte';
   import { toast } from '../toast.svelte';
   import { ui } from '../ui.svelte';
@@ -43,7 +54,7 @@
       location,
       category: null,
       expiry_date: null,
-      min_quantity: null,
+      low_alert: 0, // por defecto avisa al agotarse
       notes: null,
     };
   }
@@ -52,7 +63,7 @@
   export function open(item: Item | null, defaultLocation: Location = ui.lastLocation) {
     editing = item;
     if (item) {
-      const { id: _i, created_at: _c, updated_at: _u, ...data } = item;
+      const { id: _i, full_quantity: _f, created_at: _c, updated_at: _u, ...data } = item;
       form = { ...data };
     } else {
       form = blank(defaultLocation);
@@ -60,7 +71,7 @@
     confirmDelete = false;
     preset = null;
     manualDate = false;
-    more = !!(item && (item.min_quantity !== null || item.notes));
+    more = !!(item && (item.low_alert !== 0 || item.notes));
     dialog.showModal();
     // En alta, foco directo al nombre para escribir sin tocar nada más.
     if (!item) requestAnimationFrame(() => nameInput.focus());
@@ -77,10 +88,6 @@
     const data: ItemInput = {
       ...form,
       quantity: Number(form.quantity) || 0,
-      min_quantity:
-        form.min_quantity === null || (form.min_quantity as unknown) === ''
-          ? null
-          : Number(form.min_quantity),
       expiry_date: form.expiry_date || null,
     };
     try {
@@ -97,6 +104,14 @@
       saving = false;
     }
   }
+
+  // 100 % del aviso: al editar la cantidad a mano pasa a ser el nuevo "stock completo" (backend).
+  const full = $derived(
+    editing && Number(form.quantity) === editing.quantity
+      ? editing.full_quantity
+      : Number(form.quantity) || 0,
+  );
+  const threshold = $derived(lowThreshold(form.low_alert, full));
 
   const inList = $derived(editing ? shopping.byItem.has(editing.id) : false);
 
@@ -212,17 +227,27 @@
     </datalist>
 
     {#if more}
-      <label>
-        Avisar y añadir a la compra cuando queden ≤
-        <input
-          type="number"
-          inputmode="decimal"
-          min="0"
-          step="any"
-          bind:value={form.min_quantity}
-          placeholder="Sin aviso"
-        />
-      </label>
+      <fieldset>
+        <legend>Avisar y añadir a la compra cuando quede</legend>
+        <div class="hscroll" use:dragScroll>
+          {#each LOW_ALERTS as a (a.value)}
+            <button
+              type="button"
+              class="chip"
+              class:active={form.low_alert === a.value}
+              aria-pressed={form.low_alert === a.value}
+              onclick={() => (form.low_alert = a.value)}>{a.label}</button
+            >
+          {/each}
+        </div>
+        {#if threshold !== null && form.low_alert}
+          <p class="hint">
+            Avisará con ≤ {formatQty(threshold)}
+            {unitLabel(form.unit)} (100 % = {formatQty(full)}
+            {unitLabel(form.unit)})
+          </p>
+        {/if}
+      </fieldset>
       <label>
         Notas
         <textarea bind:value={form.notes} rows="2"></textarea>
@@ -316,6 +341,13 @@
     border: 0;
     margin: 0;
     padding: 0;
+    /* por defecto min-width: min-content → las filas desplazables desbordaban el diálogo */
+    min-width: 0;
+  }
+  .hint {
+    margin: var(--sp-2) 0 0;
+    font-size: 0.85rem;
+    color: var(--text-muted);
   }
   legend {
     font-size: 0.85rem;
@@ -376,7 +408,7 @@
     /* el diálogo tiene padding --sp-4: la fila llega a los bordes como en la vista */
     padding-block: 2px;
   }
-  .presets .chip {
+  fieldset .chip {
     font-size: 0.9rem;
   }
   .date {

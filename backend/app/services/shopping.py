@@ -1,6 +1,8 @@
 """Reglas que conectan inventario y lista de la compra. Toda la lógica "automática" vive aquí.
 
-- Un producto está "bajo" si tiene min_quantity y quantity <= min_quantity.
+- Un producto está "bajo" si tiene low_alert y quantity <= full_quantity · low_alert %.
+  low_alert = 0 → solo al agotarse (quantity 0).
+- full_quantity (100 %) nunca es menor que quantity: sync_item la sube si hace falta.
 - sync_item(): llamar tras CUALQUIER cambio de un Item (alta, edición, ajuste, compra).
   · bajo y sin entrada → crea entrada auto con cantidad sugerida.
   · ya no bajo y su entrada es auto → la retira (las manuales se respetan).
@@ -24,12 +26,14 @@ MIN_SUGGESTION: dict[Unit, float] = {
 
 
 def is_low(item: Item) -> bool:
-    return item.min_quantity is not None and item.quantity <= item.min_quantity
+    if item.low_alert is None:
+        return False
+    return item.quantity <= round(item.full_quantity * item.low_alert / 100, 3)
 
 
 def suggested_quantity(item: Item) -> float:
-    """Lo necesario para dejar el stock en el doble del umbral (holgura hasta el siguiente aviso)."""
-    need = (item.min_quantity or 0) * 2 - item.quantity
+    """Lo necesario para volver al stock completo (mínimo un paso)."""
+    need = item.full_quantity - item.quantity
     return round(max(need, MIN_SUGGESTION[item.unit]), 3)
 
 
@@ -38,6 +42,8 @@ def entry_for(db: Session, item_id: int) -> ShoppingItem | None:
 
 
 def sync_item(db: Session, item: Item) -> None:
+    if item.full_quantity is None or item.quantity > item.full_quantity:
+        item.full_quantity = item.quantity
     db.flush()  # asegura item.id en altas
     entry = entry_for(db, item.id)
     if entry is None:

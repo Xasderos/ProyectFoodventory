@@ -44,7 +44,8 @@ def list_items(
 
 @router.post("", response_model=ItemRead, status_code=status.HTTP_201_CREATED)
 def create_item(data: ItemCreate, db: DB):
-    item = Item(**data.model_dump())
+    item = Item(**data.model_dump(exclude={"full_quantity"}))
+    item.full_quantity = max(data.full_quantity or 0, data.quantity)
     db.add(item)
     shopping.sync_item(db, item)
     db.commit()
@@ -60,7 +61,11 @@ def get_item(item_id: int, db: DB):
 @router.patch("/{item_id}", response_model=ItemRead)
 def update_item(item_id: int, data: ItemUpdate, db: DB):
     item = _get_or_404(db, item_id)
-    for k, v in data.model_dump(exclude_unset=True).items():
+    changes = data.model_dump(exclude_unset=True)
+    # Fijar la cantidad a mano = nuevo "stock completo" (referencia de los avisos en %).
+    if "quantity" in changes and changes["quantity"] != item.quantity:
+        item.full_quantity = changes["quantity"]
+    for k, v in changes.items():
         setattr(item, k, v)
     shopping.sync_item(db, item)
     db.commit()

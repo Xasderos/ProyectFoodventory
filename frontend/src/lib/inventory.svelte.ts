@@ -5,7 +5,7 @@
 import { api } from './api';
 import { shopping } from './shopping.svelte';
 import { toast } from './toast.svelte';
-import type { Item, ItemInput } from './types';
+import type { Item, ItemCreateInput, ItemInput } from './types';
 
 class Inventory {
   items = $state<Item[]>([]);
@@ -31,7 +31,7 @@ class Inventory {
     }
   }
 
-  async create(data: ItemInput) {
+  async create(data: ItemCreateInput) {
     const item = await api.createItem(data);
     this.items.push(item);
     shopping.load();

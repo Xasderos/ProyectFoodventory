@@ -1,5 +1,5 @@
 def _item(client, **kw):
-    payload = {"name": "Leche", "quantity": 3, "unit": "l", "min_quantity": 1, **kw}
+    payload = {"name": "Leche", "quantity": 3, "unit": "l", "low_alert": 50, **kw}
     r = client.post("/api/items", json=payload)
     assert r.status_code == 201, r.text
     return r.json()
@@ -10,14 +10,46 @@ def _list(client):
 
 
 def test_low_stock_adds_auto_entry_and_restock_removes_it(client):
-    item = _item(client)
+    item = _item(client, quantity=4)  # 50 % de 4 = 2
+    assert item["full_quantity"] == 4 and _list(client) == []
+    client.post(f"/api/items/{item['id']}/adjust", json={"delta": -1})  # 3 > 2
     assert _list(client) == []
-    client.post(f"/api/items/{item['id']}/adjust", json={"delta": -2})  # queda 1 <= 1
+    client.post(f"/api/items/{item['id']}/adjust", json={"delta": -1})  # 2 <= 2
     [entry] = _list(client)
     assert entry["item_id"] == item["id"] and entry["auto"] is True
-    assert entry["quantity"] == 1  # 2*min - qty = 1
+    assert entry["quantity"] == 2  # hasta el stock completo: 4 - 2
     client.post(f"/api/items/{item['id']}/adjust", json={"delta": 5})
     assert _list(client) == []
+
+
+def test_default_alert_is_when_empty(client):
+    r = client.post("/api/items", json={"name": "Sal", "quantity": 2})
+    item = r.json()
+    assert item["low_alert"] == 0
+    client.post(f"/api/items/{item['id']}/adjust", json={"delta": -1})
+    assert _list(client) == []
+    client.post(f"/api/items/{item['id']}/adjust", json={"delta": -1})  # agotado
+    [entry] = _list(client)
+    assert entry["quantity"] == 2
+
+
+def test_no_alert_and_invalid_alert(client):
+    _item(client, quantity=0, low_alert=None)
+    assert _list(client) == []
+    r = client.post("/api/items", json={"name": "X", "low_alert": 30})
+    assert r.status_code == 422
+
+
+def test_full_quantity_grows_and_resets_on_edit(client):
+    item = _item(client, quantity=4, low_alert=25)
+    r = client.post(f"/api/items/{item['id']}/adjust", json={"delta": 4})
+    assert r.json()["full_quantity"] == 8  # sube sola
+    r = client.patch(f"/api/items/{item['id']}", json={"quantity": 6})
+    assert r.json()["full_quantity"] == 6  # fijar a mano = nuevo 100 %
+    r = client.patch(f"/api/items/{item['id']}", json={"notes": "x", "quantity": 6})
+    assert r.json()["full_quantity"] == 6
+    r = client.post(f"/api/items/{item['id']}/adjust", json={"delta": -4.5})  # 1.5 <= 1.5
+    assert len(_list(client)) == 1
 
 
 def test_created_low_item_goes_to_list(client):
@@ -39,7 +71,7 @@ def test_manual_entry_free_text_and_by_name(client):
 
 
 def test_manual_entry_survives_restock(client):
-    item = _item(client, name="Café", quantity=10, min_quantity=None, unit="unit")
+    item = _item(client, name="Café", quantity=10, low_alert=None, unit="unit")
     client.post("/api/shopping", json={"name": "Café"})
     client.post(f"/api/items/{item['id']}/adjust", json={"delta": 1})
     [entry] = _list(client)
@@ -47,8 +79,9 @@ def test_manual_entry_survives_restock(client):
 
 
 def test_purchase_restocks_linked_item(client):
-    item = _item(client, quantity=0)
-    entry = _list(client)[0]  # sugerido 2*1 - 0 = 2
+    item = _item(client, quantity=2)
+    client.post(f"/api/items/{item['id']}/adjust", json={"delta": -2})
+    entry = _list(client)[0]  # sugerido: completo 2 - 0 = 2
     r = client.post(f"/api/shopping/{entry['id']}/purchase", json={})
     assert r.status_code == 200
     assert r.json()["added"] == 2 and r.json()["item"]["quantity"] == 2
@@ -57,12 +90,13 @@ def test_purchase_restocks_linked_item(client):
 
 
 def test_purchase_custom_quantity_still_low_readds(client):
-    _item(client, quantity=0, min_quantity=2)
+    item = _item(client, quantity=8)
+    client.post(f"/api/items/{item['id']}/adjust", json={"delta": -8})
     entry = _list(client)[0]
     r = client.post(f"/api/shopping/{entry['id']}/purchase", json={"quantity": 1})
     assert r.json()["item"]["quantity"] == 1
-    [again] = _list(client)  # 1 <= 2: sigue bajo
-    assert again["auto"] and again["quantity"] == 3  # nueva sugerencia: 2*2 - 1
+    [again] = _list(client)  # 1 <= 50 % de 8: sigue bajo
+    assert again["auto"] and again["quantity"] == 7  # nueva sugerencia: 8 - 1
 
 
 def test_purchase_free_text_just_removes(client):

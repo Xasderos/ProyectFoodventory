@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { inventory } from '../inventory.svelte';
-  import { expiryInfo, formatQty, LOCATIONS, LONG_PRESS_FACTOR, STEP, unitLabel } from '../labels';
+  import { expiryInfo, formatQty, isLow, LOCATIONS, LONG_PRESS_FACTOR, STEP, unitLabel } from '../labels';
   import { longPress } from '../longPress';
   import { shopping } from '../shopping.svelte';
   import type { Item } from '../types';
@@ -14,7 +14,7 @@
 
   const expiry = $derived(expiryInfo(item.expiry_date));
   const step = $derived(STEP[item.unit]);
-  const low = $derived(item.min_quantity !== null && item.quantity <= item.min_quantity);
+  const low = $derived(isLow(item));
   const inList = $derived(shopping.byItem.has(item.id));
   const loc = $derived(LOCATIONS.find((l) => l.value === item.location));
   const big = $derived(step * LONG_PRESS_FACTOR);
@@ -37,7 +37,7 @@
       {#if showLocation && loc}<span title={loc.label}>{loc.icon} {loc.label}</span>{/if}
       {#if item.category}<span>{item.category}</span>{/if}
       {#if expiry.text}<span class="badge {expiry.state}">{expiry.text}</span>{/if}
-      {#if low}<span class="badge low">Queda poco</span>{/if}
+      {#if low}<span class="badge low">{item.quantity === 0 ? 'Agotado' : 'Queda poco'}</span>{/if}
       {#if inList}<span title="En la lista de la compra">🛒</span>{/if}
     </span>
   </button>

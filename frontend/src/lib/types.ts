@@ -2,6 +2,8 @@
 
 export type Location = 'fridge' | 'freezer' | 'cupboard' | 'other';
 export type Unit = 'unit' | 'g' | 'kg' | 'ml' | 'l';
+/** Aviso "queda poco" en % del stock completo. 0 = al agotarse. */
+export type LowAlert = 0 | 25 | 50 | 75;
 
 export interface ItemInput {
   name: string;
@@ -10,12 +12,16 @@ export interface ItemInput {
   location: Location;
   category: string | null;
   expiry_date: string | null; // ISO yyyy-mm-dd
-  min_quantity: number | null; // umbral "queda poco" → entra solo en la lista de la compra
+  low_alert: LowAlert | null; // null = sin aviso; al saltar entra solo en la lista de la compra
   notes: string | null;
 }
 
+/** Alta: full_quantity solo para "Deshacer" un borrado. */
+export type ItemCreateInput = ItemInput & { full_quantity?: number };
+
 export interface Item extends ItemInput {
   id: number;
+  full_quantity: number; // 100 % del aviso; lo gestiona el backend
   created_at: string;
   updated_at: string;
 }

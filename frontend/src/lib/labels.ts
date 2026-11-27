@@ -1,5 +1,5 @@
 // Textos de UI y reglas de presentación. Centralizado para no repetir literales.
-import type { Location, Unit } from './types';
+import type { Item, LowAlert, Location, Unit } from './types';
 
 // Orden = orden de las pestañas. Mismo orden que el enum Location del backend.
 export const LOCATIONS: { value: Location; label: string; icon: string }[] = [
@@ -25,6 +25,24 @@ export const STEP: Record<Unit, number> = { unit: 1, g: 100, ml: 100, kg: 0.5, l
 
 export const formatQty = (q: number) =>
   new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 }).format(q);
+
+// ---- Aviso "queda poco" (misma regla que backend services/shopping.py is_low) ----
+export const LOW_ALERTS: { value: LowAlert | null; label: string }[] = [
+  { value: null, label: 'Sin aviso' },
+  { value: 0, label: 'Agotado' },
+  { value: 25, label: '25 %' },
+  { value: 50, label: '50 %' },
+  { value: 75, label: '75 %' },
+];
+
+/** Cantidad a la que salta el aviso (null = sin aviso). */
+export const lowThreshold = (alert: LowAlert | null, full: number) =>
+  alert === null ? null : +((full * alert) / 100).toFixed(3);
+
+export function isLow(item: Pick<Item, 'quantity' | 'low_alert' | 'full_quantity'>): boolean {
+  const t = lowThreshold(item.low_alert, item.full_quantity);
+  return t !== null && item.quantity <= t;
+}
 
 /** Pulsación larga en +/− = este múltiplo del paso (p. ej. +10 ud de golpe). */
 export const LONG_PRESS_FACTOR = 10;

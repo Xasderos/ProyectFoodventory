@@ -1,10 +1,14 @@
 """Esquemas Pydantic = contrato de la API. El frontend replica estos tipos en src/lib/types.ts."""
 
 from datetime import date, datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.models import Location, Unit
+
+# Aviso "queda poco" en % del stock completo. 0 = al agotarse. None = sin aviso.
+LowAlert = Literal[0, 25, 50, 75]
 
 
 class _Normalize(BaseModel):
@@ -25,12 +29,13 @@ class ItemBase(_Normalize):
     location: Location = Location.fridge
     category: str | None = Field(default=None, max_length=60)
     expiry_date: date | None = None
-    min_quantity: float | None = Field(default=None, ge=0)
+    low_alert: LowAlert | None = 0
     notes: str | None = None
 
 
 class ItemCreate(ItemBase):
-    pass
+    # Solo para "Deshacer" un borrado; si se omite = quantity.
+    full_quantity: float | None = Field(default=None, ge=0)
 
 
 class ItemUpdate(_Normalize):
@@ -42,7 +47,7 @@ class ItemUpdate(_Normalize):
     location: Location | None = None
     category: str | None = Field(default=None, max_length=60)
     expiry_date: date | None = None
-    min_quantity: float | None = Field(default=None, ge=0)
+    low_alert: LowAlert | None = None
     notes: str | None = None
 
     @model_validator(mode="after")
@@ -64,6 +69,7 @@ class ItemRead(ItemBase):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    full_quantity: float
     created_at: datetime
     updated_at: datetime
 

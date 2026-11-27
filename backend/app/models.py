@@ -3,7 +3,7 @@
 import enum
 from datetime import UTC, date, datetime
 
-from sqlalchemy import Boolean, Date, DateTime, Enum, Float, ForeignKey, String, Text
+from sqlalchemy import Boolean, Date, DateTime, Enum, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -41,9 +41,13 @@ class Item(Base):
     )
     category: Mapped[str | None] = mapped_column(String(60))
     expiry_date: Mapped[date | None] = mapped_column(Date, index=True)
-    # Umbral "queda poco": si quantity <= min_quantity el producto entra solo en la lista de la
-    # compra (ver services/shopping.py). None = sin aviso.
-    min_quantity: Mapped[float | None] = mapped_column(Float)
+    # Aviso "queda poco" en % del stock completo: 0 (agotado, por defecto) | 25 | 50 | 75.
+    # None = sin aviso. Al saltar, el producto entra solo en la compra (services/shopping.py).
+    low_alert: Mapped[int | None] = mapped_column(
+        Integer
+    )  # defecto 0 en schemas (None = sin aviso)
+    # Referencia del 100 %: cantidad al dar de alta/editar; sube sola si la cantidad la supera.
+    full_quantity: Mapped[float] = mapped_column(Float, default=0)
     notes: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     updated_at: Mapped[datetime] = mapped_column(

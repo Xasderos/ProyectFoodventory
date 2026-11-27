@@ -2,6 +2,7 @@
 import type {
   AuthStatus,
   Item,
+  ItemCreateInput,
   ItemInput,
   PurchaseOut,
   ShoppingEntry,
@@ -50,7 +51,7 @@ const json = (method: string, body: unknown): RequestInit => ({
 export const api = {
   // Inventario
   listItems: () => request<Item[]>('/items'),
-  createItem: (data: ItemInput) => request<Item>('/items', json('POST', data)),
+  createItem: (data: ItemCreateInput) => request<Item>('/items', json('POST', data)),
   updateItem: (id: number, data: Partial<ItemInput>) =>
     request<Item>(`/items/${id}`, json('PATCH', data)),
   adjustItem: (id: number, delta: number) =>
