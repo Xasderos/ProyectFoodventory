@@ -12,7 +12,7 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import { consumeAmount, ingest, resolve } from '../ingest.svelte';
-  import { formatQty, unitLabel, UNITS } from '../labels';
+  import { formatQty, unitLabel, UNITS, VOICE_ISSUES, type VoiceIssue } from '../labels';
   import { intentOf, matchExact, parseSpoken, type Intent, type ParsedRow } from '../parse';
   import { catalog } from '../catalog.svelte';
   import { ui } from '../ui.svelte';
@@ -38,6 +38,16 @@
   };
   const w = window as unknown as Record<string, (new () => Rec) | undefined>;
   const SR = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+  type Policy = { allowsFeature(f: string): boolean };
+  const doc = document as unknown as { permissionsPolicy?: Policy; featurePolicy?: Policy };
+  const policy = doc.permissionsPolicy ?? doc.featurePolicy; // solo Chromium
+
+  function detectIssue(): VoiceIssue | null {
+    if (!window.isSecureContext) return 'insecure';
+    if (!SR) return 'unsupported';
+    if (policy && !policy.allowsFeature('microphone')) return 'policy';
+    return null;
+  }
 
   let dialog: HTMLDialogElement;
   let fileInput: HTMLInputElement;
@@ -48,7 +58,8 @@
   let location = $state<Location>('fridge');
   let text = $state('');
   let interim = $state('');
-  let canListen = $state(!!SR && window.isSecureContext);
+  let voiceIssue = $state<VoiceIssue | null>(detectIssue());
+  const canListen = $derived(!voiceIssue);
   let listening = $state(false);
   let rec: Rec | null = null;
   let ticketRows = $state<Row[]>([]);
@@ -171,13 +182,20 @@
     };
     rec.onerror = (e) => {
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
-        canListen = false; // sin permiso: queda el dictado del teclado
+        // Sin permiso: queda el dictado del teclado, pero se explica por qué.
+        voiceIssue =
+          e.error === 'service-not-allowed' ? 'service' : policy?.allowsFeature('microphone') === false ? 'policy' : 'denied';
+        listening = false;
         requestAnimationFrame(() => textArea?.focus());
       } else if (e.error !== 'no-speech' && e.error !== 'aborted') error = `Micrófono: ${e.error}`;
     };
     error = null;
-    rec.start();
-    listening = true;
+    try {
+      rec.start();
+      listening = true;
+    } catch (e) {
+      error = `Micrófono: ${(e as Error).message}`;
+    }
   }
 
   // ---- Ticket: edición de filas ----
@@ -275,7 +293,7 @@
       </div>
       <p class="hint">
         {#if listening}Escuchando… {interim}{:else if canListen}Toca el micrófono para seguir dictando o
-          corrige el texto.{:else}Usa el micrófono del teclado para dictar (o escribe). Separa con comas o
+          corrige el texto.{:else}{#if voiceIssue}<strong>{VOICE_ISSUES[voiceIssue]}</strong><br />{/if}Usa el micrófono del teclado para dictar (o escribe). Separa con comas o
           «y».{/if}
       </p>
     {:else if reading}

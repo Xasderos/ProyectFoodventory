@@ -208,3 +208,17 @@ export const productKey = (name: string) => name.trim().toLocaleLowerCase('es');
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export const pluralLots = (n: number) => (n === 1 ? '1 lote' : `${n} lotes`);
+
+/** Motivo por el que no hay dictado del navegador (se muestra en la hoja de voz). */
+export type VoiceIssue = 'unsupported' | 'insecure' | 'policy' | 'denied' | 'service';
+export const VOICE_ISSUES: Record<VoiceIssue, string> = {
+  unsupported:
+    'Este navegador no trae reconocimiento de voz (p. ej. Firefox o Brave). Usa Chrome/Safari o el micrófono del teclado.',
+  insecure: 'El dictado necesita HTTPS. Abre la app por su dirección https://.',
+  policy:
+    'El servidor bloquea el micrófono (cabecera Permissions-Policy). Revisa el proxy: microphone=(self).',
+  denied:
+    'Permiso de micrófono denegado. Actívalo en los ajustes del sitio (candado de la barra de direcciones) y vuelve a abrir.',
+  service:
+    'El servicio de voz del sistema no está disponible. En iPhone activa Ajustes › General › Teclado › Dictado; en Android, la app Google.',
+};
