@@ -19,18 +19,23 @@ MAX_BYTES = 15 * 1024 * 1024
 
 @router.post("/scan", response_model=ReceiptOut)
 async def scan(request: Request, db: DB):
-    """Cuerpo = la imagen tal cual (Content-Type image/*). Devuelve las líneas interpretadas."""
-    if not request.headers.get("content-type", "").startswith("image/"):
-        raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "Envía una imagen")
-    image = await request.body()
-    if not image or len(image) > MAX_BYTES:
-        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Imagen vacía o > 15 MB")
+    """Cuerpo = la foto (image/*) o el ticket digital (application/pdf) tal cual. Devuelve las
+    líneas interpretadas."""
+    kind = request.headers.get("content-type", "")
+    pdf = kind.startswith("application/pdf")
+    if not (pdf or kind.startswith("image/")):
+        raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "Envía una foto o un PDF")
+    data = await request.body()
+    if not data or len(data) > MAX_BYTES:
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Fichero vacío o > 15 MB")
     try:
-        rec, text = await run_in_threadpool(receipts.scan, image)
+        rec, text = await run_in_threadpool(receipts.read_pdf if pdf else receipts.scan, data)
     except receipts.OcrUnavailable as e:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(e)) from e
+    except receipts.PdfWithoutText as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e
     except Exception as e:  # noqa: BLE001 — el binario puede fallar de muchas formas
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"No se pudo leer: {e}") from e
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"No se pudo leer: {e}") from e
     cands = receipt_names.candidates(db.scalars(select(Product)))
     for line in rec.lines:
         line.match = receipt_names.match(line.name, cands, line.raw)

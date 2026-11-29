@@ -3,7 +3,8 @@
   - Voz (openVoice): reconocimiento del navegador si existe y la página es segura (HTTPS/localhost);
     si no, un campo de texto donde usar el micrófono del teclado del móvil (o escribir
     «2 l de leche, pan y 6 huevos»). El texto manda: la vista previa se recalcula al editarlo.
-  - Ticket (openTicket): foto → OCR en el servidor → filas editables (incluir, nombre, cantidad).
+  - Ticket (openTicket): foto (OCR en el servidor) o ticket digital PDF (su texto, sin OCR) →
+    filas editables (incluir, nombre, cantidad).
   Destino: inventario (lo que esté en la lista de la compra se tacha) o lista de la compra.
   Voz: «Añadir», «Gastar» (FEFO; sin cantidad = todo; se guarda en el historial de consumo) o
   «Quitar» de la lista («ya no necesito…»; el chip solo se ve en la vista Compra o si se dicta).
@@ -11,7 +12,7 @@
 -->
 <script lang="ts">
   import Icon from './Icon.svelte';
-  import { consumeAmount, ingest, resolve } from '../ingest.svelte';
+  import { consumeAmount, ingest, isPdf, resolve } from '../ingest.svelte';
   import {
     formatEuros,
     formatQty,
@@ -157,7 +158,10 @@
       ticketRows = out.rows.map((r) => ({ ...r, on: true }));
       ocrText = out.text;
       check = { store: out.store, total: out.total, sum: out.sum };
-      if (!out.rows.length) error = 'No he reconocido productos en el ticket. Prueba con otra foto (recta, con luz y sin sombras).';
+      if (!out.rows.length)
+        error = isPdf(file)
+          ? 'No he reconocido productos en este PDF. ¿Es el ticket digital del supermercado?'
+          : 'No he reconocido productos en el ticket. Prueba con otra foto (recta, con luz y sin sombras) o con el ticket digital en PDF.';
     } catch (e) {
       error = (e as Error).message;
     } finally {
@@ -246,10 +250,10 @@
 <input
   bind:this={fileInput}
   type="file"
-  accept="image/*"
+  accept="image/*,application/pdf,.pdf"
   hidden
   onchange={onFile}
-  aria-label="Foto del ticket"
+  aria-label="Foto o PDF del ticket"
 />
 
 <dialog

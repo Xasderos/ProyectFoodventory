@@ -9,6 +9,8 @@ Sin IA, en capas:
    («2 x 0,89») y de peso («0,850 kg x 1,99 €/kg») y los descuentos.
 3. Nombres: sin código/tamaño/marca blanca, abreviaturas expandidas y casados con el catálogo
    (receipt_names). La suma de importes se compara con el TOTAL para avisar si falta algo.
+Ticket digital (PDF que envían los supermercados por correo): trae el texto, así que se salta el
+OCR y se interpreta igual (read_pdf); es la vía fiable.
 El resultado SIEMPRE lo revisa el usuario antes de añadir nada (frontend).
 """
 
@@ -25,6 +27,10 @@ from app.services.receipt_names import clean, plain
 
 
 class OcrUnavailable(RuntimeError):
+    pass
+
+
+class PdfWithoutText(ValueError):
     pass
 
 
@@ -130,16 +136,25 @@ _DIGITISH = str.maketrans(
         "'": ",",
     }
 )
-_TAX = re.compile(r"^(?:\(?[A-E]\)?\*?|\*|€|EUR|EUROS?)$")  # letra de IVA / moneda tras el precio
+# Tras el importe: letra de IVA, moneda o basura de 1–2 caracteres del OCR («1.60 o», «2,50 A»)
+_TAX = re.compile(r"^(?:\(?[A-E]\)?\*?|€|EUR|EUROS?|[^\w\s]{1,2}|[A-Za-z])$")
 _WEIGHT = re.compile(r"^(\d+[.,]\d{1,3})\s*(KG|K\s?G|G|GR|L)\b")
 _QTY = re.compile(r"^(\d{1,3})\s*[X×*]\s*(-?\d{1,4}[.,]\d{2})")
-_STOP = re.compile(r"\b(TOTAL|A PAGAR|ENTREGADO|CAMBIO|TARJETA|EFECTIVO|IMPORTE TOTAL)\b")
+# Fin del bloque de artículos (aunque el OCR se coma el «TOTAL»: tarjeta, tabla de IVA…)
+_STOP = re.compile(
+    r"\b(TOTAL|A PAGAR|ENTREGADO|CAMBIO|TARJETA|BANCARIA|EFECTIVO|BASE IMPONIBLE|CUOTA)\b|^IVA\b"
+)
+# Dónde se lee el total pagado (el «TOTAL» de la tabla de IVA es la base, no vale)
+_TOTAL = re.compile(r"\b(TOTAL|A PAGAR|TARJETA|BANCARIA|EFECTIVO|IMPORTE)\b")
+_TAXES = re.compile(r"^IVA\b|BASE IMPONIBLE|CUOTA")
+_EXTRA = re.compile(r"\bBOLSAS?\b")  # se cobra (cuenta en la suma) pero no va al inventario
+_LEAD_QTY = re.compile(r"^(\d{1,2})[.,:;]?\d?$")  # «2», «1.», «1:», «2.2» (ruido del OCR)
 _SUBTOTAL = re.compile(r"\bSUBTOTAL\b")
 _HEADER = re.compile(r"\b(DESCRIPCION|ARTICULOS?|IMPORTE|P\.? ?UNIT|PRECIO|CANT|UDS)\b")
 _DISCOUNT = re.compile(r"\b(DESCUENTO|DTO|AHORRO|PROMO|OFERTA|CUPON|REBAJA|2A UD|3X2|2X1)\b")
 _SKIP = re.compile(
     r"\b(?:IVA|BASE|CUOTA|NIF|CIF|TEL|TELF|TELEFONO|FACTURA|TICKET|FECHA|HORA|CAJA|CAJERO|"
-    r"PUNTOS|VISA|MASTERCARD|GRACIAS|DEVOLUCION|WWW|HTTPS?|S\.?A\.?U?|S\.?L\.?|AVDA|C/|"
+    r"PUNTOS|VISA|MASTERCARD|GRACIAS|DEVOLUCION|WWW|HTTPS?|S\.?A\.?U?|S\.?L\.?|AVDA|C/(?=\s)|"
     r"CALLE|PLAZA|CP|OP|TPV|AUT|N\.?\s?OPER|SALDO|CLUB|SOCIO|TARJ)(?!\w)"
 )
 _UNITS = {"KG": Unit.kg, "G": Unit.g, "GR": Unit.g, "L": Unit.l}
@@ -231,40 +246,87 @@ def _price_column(rows: list[_Row], tol: float) -> float | None:
     return best if count >= 2 else None
 
 
+# CIF impreso en la cabecera (sirve aunque el OCR destroce el nombre de la tienda)
+CIFS = {"46103834": "Mercadona", "60195278": "Lidl", "28425270": "Carrefour", "28164754": "Dia"}
+
+
 def _store(rows: list[_Row]) -> str | None:
-    for r in rows[:8]:
+    for r in rows[:10]:
         for key, name in STORES.items():
             if re.search(rf"\b{re.escape(key)}\b", r.text):
+                return name
+        digits = re.sub(r"\D", "", r.text)
+        for cif, name in CIFS.items():
+            if cif in digits:
                 return name
     return None
 
 
-def _name_words(row: _Row) -> tuple[float | None, str]:
-    """Texto del nombre (antes del primer precio) y cantidad por delante («2 HUEVOS …»)."""
+def _lead_qty(row: _Row) -> float | None:
+    """Cantidad por delante («2 HUEVOS…», «1. CINTAS…»): número suelto seguido de texto."""
+    w = row.words
+    if len(w) > 1 and (m := _LEAD_QTY.match(w[0].text)) and re.match(r"[^\W\d]{2}", w[1].text):
+        return float(m[1])
+    return None
+
+
+def _item(row: _Row, price: float | None) -> tuple[str, float | None, float | None]:
+    """Nombre, cantidad e importe de una línea de artículo. Con precio unitario e importe se
+    deduce/corrige la cantidad (los precios son más fiables que el número de delante)."""
+    qty = _lead_qty(row)
+    start = 1 if qty is not None else 0
     end = row.prices[0][0] if row.prices else len(row.words)
-    words = [w.text for w in row.words[:end]]
-    qty = None
-    if len(words) > 1 and re.fullmatch(r"\d{1,2}", words[0]):
-        qty = float(words.pop(0))
-    return qty, " ".join(words)
+    name = " ".join(w.text for w in row.words[start:end])
+    if price is not None and len(row.prices) >= 2:  # «2 HUEVOS 2,40 4,80»
+        unit_p = row.prices[-2][1]
+        n = price / unit_p if unit_p > 0 else 0
+        if 2 <= round(n) <= 50 and abs(n - round(n)) < 0.01:
+            qty = float(round(n))
+        elif qty and qty >= 2 and unit_p > 0 and (price > qty * unit_p * 2 or price < unit_p):
+            price = round(qty * unit_p, 2)  # importe ilegible: el unitario × cantidad
+    elif qty is not None and qty >= 10:  # «11 ARROZ» sin unitario: un «1» duplicado por el OCR
+        qty = float(str(int(qty))[0])
+    return name, qty, price
+
+
+def _total(rows: list[_Row]) -> float | None:
+    """Total pagado tras el bloque: el valor que más se repite entre TOTAL, tarjeta, importe…"""
+    seen: list[float] = []
+    taxes = False
+    for r in rows:
+        taxes = taxes or bool(_TAXES.search(r.text))
+        if _SUBTOTAL.search(r.text) or (taxes and re.match(r"TOTAL\b", r.text)):
+            continue
+        if _TOTAL.search(r.text) and r.prices and r.prices[-1][1] > 0:
+            seen.append(r.prices[-1][1])
+    return max(seen, key=lambda v: (seen.count(v), -seen.index(v))) if seen else None
 
 
 def parse_page(page: Page) -> Receipt:
     rows = [_Row.of(ws) for ws in page if ws]
     width = max((w.x1 for ws in page for w in ws), default=0)
-    tol = max(2.0, width * 0.05)
+    tol = max(2.0, width * 0.06)
     col = _price_column(rows, tol)
     rec = Receipt(store=_store(rows))
     discounts = 0.0
     pending: str | None = None  # nombre sin precio (precio/peso en la línea siguiente)
+    block = False  # dentro del bloque de artículos (tras «Descripción…» o el primer artículo)
     confs: list[float] = []
 
-    def in_column(r: _Row) -> float | None:
+    def priced(r: _Row) -> float | None:
+        """Importe de la línea: dentro del bloque vale cualquiera (papel arrugado = columna
+        torcida); fuera, solo si está en la columna de importes (si no, es ruido de cabecera)."""
         if r.last_price is None:
             return None
-        return r.last_price if col is None or abs(r.right - col) <= tol else None
+        if block or col is None or abs(r.right - col) <= tol:
+            return r.last_price
+        return None
 
     def add(name_raw: str, qty, unit, raw, price, row: _Row):
+        nonlocal discounts
+        if _EXTRA.search(plain(name_raw)):
+            discounts += price or 0  # bolsa: cuenta para cuadrar con el total, no es comida
+            return
         name = clean(name_raw)
         if len(re.findall(r"[a-zñ]", name.lower())) >= 3:
             rec.lines.append(Line(name, qty, unit, raw, price))
@@ -276,43 +338,46 @@ def parse_page(page: Page) -> Receipt:
         if len(line) < 3 or _SUBTOTAL.search(line):
             continue
         if _STOP.search(line):
-            if not rec.lines:
-                continue
-            nxt = rows[i + 1].last_price if i + 1 < len(rows) else None
-            rec.total = row.last_price if row.last_price is not None else nxt
-            break
+            if rec.lines or block:
+                rec.total = _total(rows[i:])
+                break
+            continue
+        if _HEADER.search(line) and row.last_price is None:
+            block, pending = True, None
+            continue
         if m := _WEIGHT.match(line):
             qty, unit = float(m[1].replace(",", ".")), _UNITS.get(m[2].replace(" ", ""), Unit.kg)
             if pending:
-                add(pending, qty, unit, f"{pending} · {raw}", in_column(row), row)
-            elif rec.lines:
-                rec.lines[-1].quantity, rec.lines[-1].unit = qty, unit
+                add(pending, qty, unit, f"{pending} · {raw}", priced(row), row)
+            elif rec.lines:  # «1 PLATANO» ya añadido sin importe: el importe va en esta línea
+                last = rec.lines[-1]
+                last.quantity, last.unit = qty, unit
+                last.price = last.price if last.price is not None else priced(row)
             pending = None
             continue
         if m := _QTY.match(line):
             if pending:
-                add(pending, float(m[1]), Unit.unit, f"{pending} · {raw}", in_column(row), row)
+                add(pending, float(m[1]), Unit.unit, f"{pending} · {raw}", priced(row), row)
             elif rec.lines:
                 rec.lines[-1].quantity, rec.lines[-1].unit = float(m[1]), Unit.unit
             pending = None
             continue
-        price = in_column(row)
+        price = priced(row)
         if _DISCOUNT.search(line) or (price is not None and price < 0):
             if price is not None:
                 discounts -= abs(price)
             pending = None
             continue
-        if _HEADER.search(line) and price is None or _SKIP.search(line):
+        if not block and _SKIP.search(line):
             pending = None
             continue
         if price is not None:
-            qty, name_raw = _name_words(row)
-            if qty is None and len(row.prices) >= 2:  # «HUEVOS 2,40 4,80» → 2 unidades
-                unit_p = row.prices[-2][1]
-                n = price / unit_p if unit_p > 0 else 0
-                if n >= 2 and abs(n - round(n)) < 0.01:
-                    qty = float(round(n))
-            add(name_raw, qty, Unit.unit if qty else None, raw, price, row)
+            name, qty, price = _item(row, price)
+            add(name, qty, Unit.unit if qty else None, raw, price, row)
+            block, pending = True, None
+        elif block and _lead_qty(row) is not None and not _WEIGHT.search(line):
+            name, qty, _ = _item(row, None)  # «1 HIELO CUBITO 2KG»: importe ilegible
+            add(name, qty, Unit.unit, raw, None, row)
             pending = None
         elif not row.prices and len(re.findall(r"[A-ZÑ]", line)) >= 3:
             pending = re.sub(r"^\d{1,2} ", "", line)  # solo vale si le sigue peso/cantidad
@@ -343,3 +408,16 @@ def scan(image: bytes) -> tuple[Receipt, str]:
             break
     assert best is not None
     return best[1], best[2]
+
+
+def read_pdf(data: bytes) -> tuple[Receipt, str]:
+    """Ticket digital: texto del PDF conservando columnas (modo «layout») → mismo intérprete."""
+    from pypdf import PdfReader  # solo hace falta aquí
+
+    reader = PdfReader(io.BytesIO(data))
+    text = "\n".join(
+        (p.extract_text(extraction_mode="layout") or "").rstrip() for p in reader.pages
+    )
+    if not re.search(r"\d[.,]\d{2}", text):
+        raise PdfWithoutText("El PDF no tiene texto (¿es una foto escaneada?): haz una foto")
+    return parse_page(page_from_text(text)), text

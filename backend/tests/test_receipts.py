@@ -148,6 +148,120 @@ def test_match_against_catalog():
     assert m("Detergente") is None
 
 
+# ---- Lecturas reales de Tesseract (tickets de Mercadona arrugados, tal cual salieron) ----
+REAL_1 = """
+EIA NON
+MERCADONA. S-%-
+y A-46103834
+CL ONCE DE MARZO DE 1938, 8
+11160 BARBATE
+27/11/2026 20:21 0P:3193608
+FACTURA SIMPLIFICADA: 3700-014-215/43
+EA MA
+Descripción P. Unit Impitt,)
+1 CERVEZA CLASICA LATA 3,60
+1 CASTAÑA 500 GR 2,81
+1 PALOMITAS SAL PACK 3 1,10
+1 PAN H BRIOCHE 1,10
+C/HUESO PEU 1,40
+2 GOÚDA' LONCHAS 2.20 125,46
+2 HAMB VACA MADURADA 80
+1 LECHE ENTERA S/LACT 1, 03
+"""
+
+REAL_2 = """
+CL ONCE DE MARZO DF 19398, 8
+28/11 de mo E
+326 21:26 0P:2195
+FACTURA SIMPLIFICADA:
+O
+Descripción P, Unit Imp.(€)
+2 QUESO RALLADO P177A 1.60 o
+1 JAMÓN COCIDA LF 2,00
+3 BOLSA PLASTIBO 0,45 0,45
+2 CALDO CARNE SOFRITO 3,60
+1 PIZZA TEX-Mex j 2,90
+1 PIZZA JAMON Y QUESO 2,50
+PIZZA FAMILTAR 1,50 3,00
+1 HIELO CUBITO 2KG
+GORGONZOLA 2,40
+1 MIX DE SETAS INTENS 3,68
+1 HAMBURGUESA DE 4,00
+1 PAN H BRIOCHE A 1,10
+2 TOMATE FRITO BRICK “9 0,95 1,90
+1 PACK-4 SALCH.FRANKE 1,80
+1 ORÉGANO 1,00
+1. CINTAS DE BACON. 1,5
+11 ARROZ LARGO LA
+1 FILETE CABEZA LOMO 4,38
+1 ALAS PARTIDAS 5,42
+1 MACARRON 1 1,20
+1 TOMATE TRITURADO 0,55
+1 SETA SHIITAKE 2,31
+1: TIBURON 1 0,85
+IDA) 25
+BANCARIA 52,54
+IVA BASE IMPONIBLE (e) CUOTA (e)
+18 0,61
+4% 15,
+1
+2 A Dil 3/99
+TOTAL 48,55 3
+TARJ. BANCARIA: AR 2244
+AUT: 925458 ARC; 00 AJD: "ess
+Importe: 52,54 € o. Visa
+"""
+
+REAL_3 = """
+3
+a de 4-46 103034
+UL ONCE DE 1938, 8
+11160 BARBATE
+TELÉFONO: 956469190
+10/11/2026 17:13 0P:1196497
+FACTURA SIMPLIFICADA: 3700-016-699227
+UN A
+UL "IL!
+Bb Descripción P. Unit
+2.2 CERVEZA CLASICA LATA 3,60 7,20
+do AL 1,2
+TARJETA 10
+IVA SE (e) CUOTA (e)
+21% 5,9 h 1,25
+TE
+TARJ. BANCARDAS rr an Aga 070
+"""
+
+
+def test_real_mercadona_short():
+    rec = receipts.parse_page(receipts.page_from_text(REAL_1))
+    lines = _by_name(rec.lines)
+    assert rec.store == "Mercadona"
+    assert list(lines)[:4] == ["Cerveza clasica", "Castaña", "Palomitas sal", "Pan h brioche"]
+    assert lines["Leche entera sin lactosa"].price == 1.03  # «1, 03»
+    assert lines["Hamburguesa vaca madurada"].quantity == 2  # sin importe legible: se queda
+    assert lines["Gouda lonchas"].price == 4.40  # «2.20 125,46» → unitario × cantidad
+    assert not any("Mercadona" in n or "Barbate" in n.title() for n in lines)
+
+
+def test_real_mercadona_long_without_readable_total_line():
+    rec = receipts.parse_page(receipts.page_from_text(REAL_2))
+    lines = _by_name(rec.lines)
+    assert len(lines) >= 20
+    assert "Bolsa plastibo" not in lines and "Plastibo" not in lines  # la bolsa no es comida
+    assert {"Hielo cubito", "Salchichas franke", "Arroz largo", "Hamburguesa"} <= set(lines)
+    assert lines["Tomate frito"].quantity == 2 and lines["Tomate frito"].price == 1.90
+    assert lines["Arroz largo"].quantity == 1  # «11 ARROZ»
+    assert lines["Tiburon"].price == 0.85
+    # «TOTAL (€)» ilegible: el total sale de «TARJETA BANCARIA» / «Importe:», no de la tabla de IVA
+    assert rec.total == 52.54 and not rec.balanced
+
+
+def test_real_mercadona_single_item():
+    rec = receipts.parse_page(receipts.page_from_text(REAL_3))
+    assert [(ln.name, ln.quantity, ln.price) for ln in rec.lines] == [("Cerveza clasica", 2, 7.20)]
+
+
 def test_scan_endpoint_validates_and_reports_missing_ocr(client, monkeypatch):
     r = client.post("/api/receipts/scan", content=b"x", headers={"content-type": "text/plain"})
     assert r.status_code == 415

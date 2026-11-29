@@ -90,7 +90,11 @@ type Undo = () => Promise<unknown>;
 class Ingest {
   /** Foto del ticket → filas interpretadas, el texto del OCR y la comprobación con el TOTAL. */
   async scan(file: File) {
-    const out = await api.scanReceipt(await prepareImage(file));
+    // Ticket digital (PDF del correo): va tal cual, el servidor lee su texto sin OCR. Algunos
+    // selectores de ficheros no dan el tipo: se deduce de la extensión.
+    const pdf = isPdf(file);
+    const body = pdf ? new Blob([file], { type: 'application/pdf' }) : await prepareImage(file);
+    const out = await api.scanReceipt(body);
     const { store, total, sum } = out;
     return { rows: ticketRows(out.lines), text: out.text, store, total, sum };
   }
@@ -277,16 +281,20 @@ const summary = (ok: number, failed: number, where: string, bought = 0) =>
   (bought ? ` · ${bought} tachados de la lista` : '') +
   (failed ? ` · ${failed} con error` : '');
 
-/** Foto → JPEG en escala de grises con contraste, como mucho 3000 px (OCR mejor y subida ligera). */
+/** Foto → JPEG en escala de grises. Se amplía si es pequeña (fotos de WhatsApp/capturas: la letra
+ * del ticket queda por debajo de lo que Tesseract lee bien) y se limita a 4000 px. Contraste suave:
+ * uno fuerte satura las sombras de un ticket arrugado (el binarizado local lo hace el servidor). */
 async function prepareImage(file: File): Promise<Blob> {
   try {
     const bmp = await createImageBitmap(file);
-    const k = Math.min(1, 3000 / Math.max(bmp.width, bmp.height));
+    const long = Math.max(bmp.width, bmp.height);
+    const k = Math.min(2.5, Math.max(3200, Math.min(long, 4000)) / long);
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(bmp.width * k);
     canvas.height = Math.round(bmp.height * k);
     const ctx = canvas.getContext('2d')!;
-    ctx.filter = 'grayscale(1) contrast(1.4)';
+    ctx.imageSmoothingQuality = 'high';
+    ctx.filter = 'grayscale(1) contrast(1.15)';
     ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
     const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/jpeg', 0.88));
     return blob ?? file;
@@ -294,3 +302,6 @@ async function prepareImage(file: File): Promise<Blob> {
     return file; // formato que el navegador no decodifica (p. ej. HEIC): se envía tal cual
   }
 }
+
+export const isPdf = (file: File) =>
+  file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');

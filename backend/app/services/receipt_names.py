@@ -16,7 +16,7 @@ ABBREVIATIONS = {
     "SEMID": "semidesnatada", "SEMIDES": "semidesnatada", "SEMIDESN": "semidesnatada",
     "SDESN": "semidesnatada", "S/D": "semidesnatada", "DESN": "desnatada", "DESNAT": "desnatada",
     "ENT": "entera", "S/L": "sin lactosa", "SL": "sin lactosa", "S/LACT": "sin lactosa",
-    "SLACT": "sin lactosa", "S/G": "sin gluten", "SG": "sin gluten", "S/A": "sin azúcar",
+    "SLACT": "sin lactosa", "S/G": "sin gluten", "SG": "sin gluten", "S/A": "sin azúcar", "LACT": "lactosa", "PEQ": "pequeña",
     "YOG": "yogur", "YOGU": "yogur", "YOGS": "yogures", "NAT": "natural", "GRIEG": "griego",
     "QSO": "queso", "QUES": "queso", "RALL": "rallado", "LONCH": "lonchas", "LONCHS": "lonchas",
     "JAM": "jamón", "JAMON": "jamón", "SERR": "serrano", "COC": "cocido", "PECH": "pechuga",
@@ -54,7 +54,7 @@ BRANDS = {
 # Envase y medidas sueltas
 PACKAGING = {
     "BOT", "BTE", "BOTE", "PACK", "PK", "BRIK", "BRICK", "UDS", "UD", "UN", "BDJ", "BANDEJA",
-    "BOLSA", "MALLA", "TARRINA", "TRA", "GRANEL",
+    "MALLA", "TARRINA", "TRA", "GRANEL", "LATA",
 }
 # fmt: on
 _SIZE = re.compile(
@@ -66,20 +66,24 @@ STOPWORDS = {"de", "del", "la", "el", "los", "las", "en", "y", "con", "al", "a",
 
 def plain(s: str) -> str:
     """Mayúsculas sin tildes (ñ se conserva como N, igual que la imprime la mayoría de tickets)."""
-    s = unicodedata.normalize("NFD", s.upper())
-    return "".join(c for c in s if unicodedata.category(c) != "Mn")
+    s = unicodedata.normalize("NFD", s.upper().replace("Ñ", "\0"))
+    return "".join(c for c in s if unicodedata.category(c) != "Mn").replace("\0", "Ñ")
 
 
 def clean(raw: str) -> str:
     """Nombre legible a partir del texto del ticket (sin código, tamaño, marca ni ruido)."""
     s = plain(raw)
     s = re.sub(r"^\s*\d{4,}\s+", "", s)  # código de artículo / EAN al principio
+    s = re.sub(r"(?<=[A-ZÑ])\.(?=[A-ZÑ]{2})", ". ", s)  # «SALCH.FRANKF»
+    s = re.sub(r"\bC/", "CON ", s)  # «C/HUESO»
+    s = re.sub(r"\bS/(?!L\b|G\b|D\b|A\b)", "SIN ", s)  # «S/LACT» (S/L, S/G… son abreviaturas)
+    s = re.sub(r"\bPACK-?\d*\b", " ", s)
     s = _SIZE.sub(" ", s)
     for b in sorted(BRANDS, key=len, reverse=True):
         s = re.sub(rf"(?<![A-Z]){re.escape(b)}(?![A-Z])", " ", s)
     out: list[str] = []
     for t in s.split():
-        t = t.strip(",-*'\"")
+        t = t.strip(",-*'\"“”‘’`´()[]")
         abbr = next(
             (
                 ABBREVIATIONS[k]
@@ -95,7 +99,8 @@ def clean(raw: str) -> str:
             out.append(abbr)
         elif re.fullmatch(r"[A-ZÑ0-9/&%'-]+", t) and not re.fullmatch(r"[\d/,-]+", t):
             out.append(t.lower())
-    while out and len(out) > 1 and len(out[-1]) == 1:  # talla «L», letra suelta del OCR
+    # talla «L», letra suelta del OCR, preposición colgando («HAMBURGUESA DE», «ARROZ LARGO LA»)
+    while len(out) > 1 and (len(out[-1]) == 1 or out[-1] in STOPWORDS):
         out.pop()
     name = " ".join(out).strip()
     return name[:1].upper() + name[1:]

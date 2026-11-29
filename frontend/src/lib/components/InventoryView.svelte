@@ -211,7 +211,7 @@
   <button
     class="mini"
     aria-label="Leer un ticket de la compra"
-    title="Ticket de la compra"
+    title="Ticket de la compra (foto o PDF)"
     onclick={() => ingestDialog.openTicket('inventory')}><Icon name="receipt" /></button
   >
   <button
