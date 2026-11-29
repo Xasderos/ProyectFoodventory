@@ -125,9 +125,14 @@ export interface ReceiptLine {
   quantity: number | null;
   unit: Unit | null;
   raw: string;
+  price: number | null; // importe (€)
+  match: string | null; // producto del catálogo que casa (servidor: abreviaturas, errores de OCR)
 }
 
 export interface ReceiptOut {
   lines: ReceiptLine[];
   text: string;
+  store: string | null;
+  total: number | null; // TOTAL leído
+  sum: number | null; // suma de importes leídos; ≠ total ⇒ falta o sobra algo
 }

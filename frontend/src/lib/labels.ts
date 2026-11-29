@@ -207,6 +207,10 @@ export const productKey = (name: string) => name.trim().toLocaleLowerCase('es');
 
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+/** 8.73 → «8,73 €». */
+export const formatEuros = (v: number) =>
+  `${v.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+
 export const pluralLots = (n: number) => (n === 1 ? '1 lote' : `${n} lotes`);
 
 /** Motivo por el que no hay dictado del navegador (se muestra en la hoja de voz). */

@@ -12,7 +12,15 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import { consumeAmount, ingest, resolve } from '../ingest.svelte';
-  import { formatQty, unitLabel, UNITS, VOICE_ISSUES, type VoiceIssue } from '../labels';
+  import {
+    formatEuros,
+    formatQty,
+    plural,
+    unitLabel,
+    UNITS,
+    VOICE_ISSUES,
+    type VoiceIssue,
+  } from '../labels';
   import { intentOf, matchExact, parseSpoken, type Intent, type ParsedRow } from '../parse';
   import { catalog } from '../catalog.svelte';
   import { ui } from '../ui.svelte';
@@ -20,7 +28,7 @@
   import LocationPicker from './LocationPicker.svelte';
 
   type Target = 'inventory' | 'shopping';
-  type Row = ParsedRow & { on: boolean; raw?: string };
+  type Row = ParsedRow & { on: boolean; raw?: string; price?: number | null };
 
   // Web Speech API (Chrome/Edge/Safari; no Firefox). Solo en contexto seguro.
   type Rec = {
@@ -64,6 +72,9 @@
   let rec: Rec | null = null;
   let ticketRows = $state<Row[]>([]);
   let ocrText = $state('');
+  let check = $state<{ store: string | null; total: number | null; sum: number | null } | null>(
+    null,
+  );
   let reading = $state(false);
   let error = $state<string | null>(null);
   let busy = $state(false);
@@ -112,6 +123,7 @@
     target = t;
     location = ui.tab === 'all' ? ui.lastLocation : ui.tab;
     text = interim = ocrText = '';
+    check = null;
     ticketRows = [];
     error = null;
     picked = null;
@@ -144,6 +156,7 @@
       const out = await ingest.scan(file);
       ticketRows = out.rows.map((r) => ({ ...r, on: true }));
       ocrText = out.text;
+      check = { store: out.store, total: out.total, sum: out.sum };
       if (!out.rows.length) error = 'No he reconocido productos en el ticket. Prueba con otra foto (recta, con luz y sin sombras).';
     } catch (e) {
       error = (e as Error).message;
@@ -302,6 +315,16 @@
 
     {#if error}<p class="error" role="alert">{error}</p>{/if}
 
+    {#if mode === 'ticket' && check && ticketRows.length}
+      {@const ok = check.total != null && check.sum != null && Math.abs(check.total - check.sum) < 0.015}
+      <p class="check" class:warn={check.total != null && !ok}>
+        <Icon name={ok ? 'check' : 'receipt'} />
+        {[check.store, plural(ticketRows.length, 'línea', 'líneas')].filter(Boolean).join(' · ')}
+        {#if ok}· cuadra con el total ({formatEuros(check.total!)}){:else if check.total != null}·
+          suma {formatEuros(check.sum ?? 0)} de {formatEuros(check.total)}: revisa si falta o sobra algo{/if}
+      </p>
+    {/if}
+
     {#if rows.length}
       <ul class="rows">
         {#each rows as row, i (i)}
@@ -323,7 +346,9 @@
                 <small title={row.raw}>
                   {#if r.product}<Icon name="book" />{/if}
                   {#if r.entry && target === 'inventory'}<Icon name="cart" /> se tacha{/if}
-                  → {formatQty(r.quantity)} {unitLabel(r.unit)} · {row.raw}
+                  → {formatQty(r.quantity)} {unitLabel(r.unit)}
+                  {#if row.price != null}· {formatEuros(row.price)}{/if}
+                  {#if row.raw}· {row.raw}{/if}
                 </small>
               </div>
               <input
@@ -443,6 +468,18 @@
   }
   .hint {
     margin: 0 !important;
+  }
+  .check {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-1);
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--text-muted);
+  }
+  .check.warn {
+    color: var(--exp-orange);
   }
   .error {
     margin: 0;

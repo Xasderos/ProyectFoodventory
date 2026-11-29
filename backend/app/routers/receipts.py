@@ -1,17 +1,24 @@
 """Tickets de la compra: /api/receipts. Solo lee: el frontend revisa y añade con la API normal."""
 
-from fastapi import APIRouter, HTTPException, Request, status
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
+from app.db import get_db
+from app.models import Product
 from app.schemas import ReceiptLine, ReceiptOut
-from app.services import receipts
+from app.services import receipt_names, receipts
 
 router = APIRouter(prefix="/api/receipts", tags=["receipts"])
+DB = Annotated[Session, Depends(get_db)]
 MAX_BYTES = 15 * 1024 * 1024
 
 
 @router.post("/scan", response_model=ReceiptOut)
-async def scan(request: Request):
+async def scan(request: Request, db: DB):
     """Cuerpo = la imagen tal cual (Content-Type image/*). Devuelve las líneas interpretadas."""
     if not request.headers.get("content-type", "").startswith("image/"):
         raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "Envía una imagen")
@@ -19,10 +26,13 @@ async def scan(request: Request):
     if not image or len(image) > MAX_BYTES:
         raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Imagen vacía o > 15 MB")
     try:
-        text = await run_in_threadpool(receipts.ocr, image)
+        rec, text = await run_in_threadpool(receipts.scan, image)
     except receipts.OcrUnavailable as e:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(e)) from e
     except Exception as e:  # noqa: BLE001 — el binario puede fallar de muchas formas
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"No se pudo leer: {e}") from e
-    lines = [ReceiptLine(**vars(line)) for line in receipts.parse(text)]
-    return ReceiptOut(lines=lines, text=text)
+    cands = receipt_names.candidates(db.scalars(select(Product)))
+    for line in rec.lines:
+        line.match = receipt_names.match(line.name, cands, line.raw)
+    lines = [ReceiptLine(**vars(line)) for line in rec.lines]
+    return ReceiptOut(lines=lines, text=text, store=rec.store, total=rec.total, sum=rec.sum)

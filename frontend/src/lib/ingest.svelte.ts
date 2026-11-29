@@ -18,7 +18,7 @@ import { formatQty, isoInDays, plural, productKey, unitLabel } from './labels';
 import { convert, matchExact, matchFuzzy, type ParsedRow } from './parse';
 import { shopping } from './shopping.svelte';
 import { toast } from './toast.svelte';
-import type { Item, Location, Product, ShoppingEntry, Unit } from './types';
+import type { Item, Location, Product, ReceiptLine, ShoppingEntry, Unit } from './types';
 
 export interface Resolved {
   name: string; // nombre final (el del catálogo/inventario si coincide)
@@ -70,23 +70,29 @@ export function consumeAmount(
   return { qty: row.quantity === null ? stock : Math.min(r.quantity, stock), stock };
 }
 
-/** Líneas del ticket → filas, con el nombre del catálogo si se parece («LECHE ENTERA SEMI»). */
-export function ticketRows(lines: ParsedRow[]): ParsedRow[] {
+export type TicketRow = ParsedRow & { raw: string; price: number | null };
+
+/** Líneas del ticket → filas, con el nombre del catálogo si casa (lo decide el servidor, que
+ * entiende abreviaturas y errores de OCR; si no, por palabras aquí). */
+export function ticketRows(lines: ReceiptLine[]): TicketRow[] {
   return lines.map((l) => ({
-    name: matchFuzzy(l.name, catalog.products)?.name ?? l.name,
+    name: l.match ?? matchFuzzy(l.name, catalog.products)?.name ?? l.name,
     quantity: l.quantity,
     unit: l.unit,
     source: l.name,
+    raw: l.raw,
+    price: l.price,
   }));
 }
 
 type Undo = () => Promise<unknown>;
 
 class Ingest {
-  /** Foto del ticket → filas interpretadas (y el texto del OCR para revisar). */
-  async scan(file: File): Promise<{ rows: ParsedRow[]; text: string }> {
+  /** Foto del ticket → filas interpretadas, el texto del OCR y la comprobación con el TOTAL. */
+  async scan(file: File) {
     const out = await api.scanReceipt(await prepareImage(file));
-    return { rows: ticketRows(out.lines), text: out.text };
+    const { store, total, sum } = out;
+    return { rows: ticketRows(out.lines), text: out.text, store, total, sum };
   }
 
   async toInventory(rows: ParsedRow[], location: Location) {

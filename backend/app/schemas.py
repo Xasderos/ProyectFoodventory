@@ -294,8 +294,13 @@ class ReceiptLine(BaseModel):
     quantity: float | None
     unit: Unit | None
     raw: str  # línea original del OCR (para revisar)
+    price: float | None = None  # importe de la línea (€)
+    match: str | None = None  # producto del catálogo que casa (abreviaturas, errores de OCR)
 
 
 class ReceiptOut(BaseModel):
     lines: list[ReceiptLine]
     text: str  # texto completo del OCR
+    store: str | None = None
+    total: float | None = None  # TOTAL leído del ticket
+    sum: float | None = None  # suma de importes leídos (con descuentos); ≠ total ⇒ falta algo
