@@ -39,6 +39,7 @@
     border-radius: var(--radius);
   }
   .segmented label {
+    position: relative; /* contiene el radio oculto: si no, al enfocarlo se hace scroll hasta él */
     flex: 1;
     flex-direction: row;
     justify-content: center;
@@ -63,6 +64,8 @@
   }
   .segmented input {
     position: absolute;
+    inset: 0;
+    margin: 0;
     opacity: 0;
     pointer-events: none;
   }

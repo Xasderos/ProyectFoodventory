@@ -17,6 +17,7 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import {
+    aliasFor,
     consumeAmount,
     freezeLots,
     ingest,
@@ -262,8 +263,9 @@
     else voiceEdits[row.key] = { ...voiceEdits[row.key], ...patch };
   }
 
+  /** Renombrar a mano vuelve a proponer aprender el nombre del ticket como alias del nuevo. */
   function rename(row: Row, name: string) {
-    edit(row, { name: matchExact(name, catalog.products)?.name ?? name.trim() });
+    edit(row, { name: matchExact(name, catalog.products)?.name ?? name.trim(), learn: true });
   }
 
   function nextLocation(row: Row, cur: Location) {
@@ -476,11 +478,7 @@
             {#if isOpen}
               {@const pl = plan(row, location, r)}
               {@const stock = r.lots.filter((l) => l.quantity > 0)}
-              {@const learnable =
-                !!row.source &&
-                !!r.product &&
-                productKey(row.source) !== productKey(r.product.name) &&
-                !catalog.byKey.has(productKey(row.source))}
+              {@const learnable = (r.product || toInv) && aliasFor(row, r)}
               <div class="panel">
                 <ul class="info">
                   {#if row.raw}
@@ -544,7 +542,8 @@
                       checked={row.learn !== false}
                       onchange={(e) => edit(row, { learn: e.currentTarget.checked })}
                     />
-                    Recordar «{row.source}» como otro nombre de {r.product!.name}
+                    Recordar «{learnable.alias}» como otro nombre de {r.name}{#if learnable.from}
+                      (deja de serlo de {learnable.from.name}){/if}
                   </label>
                 {/if}
 

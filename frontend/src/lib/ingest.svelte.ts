@@ -9,8 +9,9 @@
 //   casa en orden FEFO; sin cantidad dicha = todo lo que queda. Lo que no está en casa se ignora.
 //   Va en una sola petición que además lo guarda en el historial de consumo (/api/consumption).
 // - Quitar (voz, «ya no necesito pan ni huevos»): borra esas entradas de la lista de la compra.
-// - Tickets: si una línea acaba en un producto del catálogo con otro nombre (casada por palabras o
-//   renombrada a mano), ese nombre del ticket se guarda como alias → la próxima vez casa exacto.
+// - Tickets: si una línea acaba en un producto con otro nombre (casada por palabras o renombrada a
+//   mano, también a un producto nuevo), ese nombre del ticket se guarda como alias → la próxima vez
+//   casa exacto. Si era alias de otro producto, pasa a ser solo del nuevo (ver aliasFor).
 import { api } from './api';
 import { catalog } from './catalog.svelte';
 import { fefo, freezeTarget, inventory } from './inventory.svelte';
@@ -84,7 +85,21 @@ export interface Plan extends Resolved {
   category: string | null;
   base: Location; // donde iría sin tocar nada
   known: boolean; // en catálogo o en casa: sus datos habituales no se cambian desde aquí
-  alias: string | null; // nombre del ticket que se aprenderá como alias (nuevo)
+}
+
+/** Nombre del ticket que se aprendería como alias del nombre final de la fila, y el producto al que
+ * se le quitaría (si ya era alias de otro). null si coincide, ya es su alias o es el nombre de otro
+ * producto (los nombres y alias identifican un solo producto). */
+export function aliasFor(
+  row: IngestRow,
+  r = resolve(row),
+): { alias: string; from: Product | undefined } | null {
+  const alias = row.source?.trim();
+  if (!alias || productKey(alias) === productKey(r.name)) return null;
+  const owner = catalog.byKey.get(productKey(alias));
+  if (owner && (owner.id === r.product?.id || productKey(owner.name) === productKey(alias)))
+    return null;
+  return { alias, from: owner };
 }
 
 /** Cómo quedaría la fila al añadirla al inventario. Un producto conocido que se manda al congelador
@@ -104,15 +119,7 @@ export function plan(row: IngestRow, fallback: Location, r = resolve(row)): Plan
       : location === 'freezer' && base !== 'freezer'
         ? frozenExpiry(baseExpiry, category)
         : baseExpiry;
-  const alias =
-    row.source &&
-    p &&
-    row.learn !== false &&
-    productKey(row.source) !== productKey(p.name) &&
-    !catalog.byKey.has(productKey(row.source))
-      ? row.source.trim()
-      : null;
-  return { ...r, location, expiry, category, base, known, alias };
+  return { ...r, location, expiry, category, base, known };
 }
 
 /** Voz «congela el pollo»: todos sus lotes en casa fuera del congelador. «Descongela…»: solo el
@@ -324,19 +331,22 @@ class Ingest {
     await this.finish(undo, summary(rows.length - failed, failed, 'a la compra'));
   }
 
-  /** Nombres del ticket que han acabado en otro producto del catálogo → alias de ese producto. */
+  /** Nombres del ticket que han acabado en otro producto → alias de ese producto. Tras el alta,
+   * con el catálogo recargado: un producto nuevo (renombrado a mano) también los aprende. */
   private async learn(rows: IngestRow[], undo: Undo[]) {
+    if (!rows.some((r) => r.source && r.learn !== false)) return;
+    await catalog.load();
     const byProduct = new Map<Product, string[]>();
     for (const row of rows) {
-      const p =
-        row.source && row.learn !== false ? matchExact(row.name, catalog.products) : undefined;
-      if (p && row.source && productKey(row.source) !== productKey(p.name))
-        byProduct.set(p, [...(byProduct.get(p) ?? []), row.source]);
+      if (row.learn === false) continue;
+      const r = resolve(row);
+      const a = r.product && aliasFor(row, r);
+      if (a) byProduct.set(r.product!, [...(byProduct.get(r.product!) ?? []), a.alias]);
     }
     for (const [p, names] of byProduct) {
       try {
-        const prev = await catalog.learnAliases(p, names);
-        if (prev) undo.push(() => api.updateProduct(p.id, { aliases: prev }));
+        const back = await catalog.learnAliases(p, names);
+        if (back) undo.push(back);
       } catch {
         /* conflicto con otro producto: no se aprende */
       }

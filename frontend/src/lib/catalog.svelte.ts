@@ -36,16 +36,31 @@ class Catalog {
     return p;
   }
 
-  /** Aprende otros nombres de un producto (p. ej. cómo sale en el ticket). Devuelve los alias
-   * anteriores si ha cambiado algo (para deshacer). */
-  async learnAliases(product: Product, names: string[]): Promise<string[] | null> {
-    const add = [...new Set(names.map((n) => n.trim()))].filter(
-      (n) => n && !this.byKey.has(productKey(n)),
-    );
+  /** Aprende otros nombres de un producto (p. ej. cómo sale en el ticket). Un alias identifica un
+   * solo producto: si era alias de otro, se le quita a ese (si es el nombre de otro, no se aprende).
+   * Devuelve cómo deshacerlo si ha cambiado algo. */
+  async learnAliases(product: Product, names: string[]): Promise<(() => Promise<void>) | null> {
+    const owners = new Map<Product, Set<string>>(); // producto que lo tenía como alias → lo que pierde
+    const add: string[] = [];
+    for (const n of new Set(names.map((n) => n.trim()))) {
+      const k = productKey(n);
+      const owner = this.byKey.get(k);
+      if (!n || k === productKey(product.name) || owner?.id === product.id) continue;
+      if (owner && productKey(owner.name) === k) continue;
+      if (owner) owners.set(owner, (owners.get(owner) ?? new Set()).add(k));
+      add.push(n);
+    }
     if (!add.length) return null;
     const prev = product.aliases;
+    for (const [o, keys] of owners)
+      await api.updateProduct(o.id, {
+        aliases: o.aliases.filter((a) => !keys.has(productKey(a))),
+      });
     await api.updateProduct(product.id, { aliases: [...prev, ...add] });
-    return prev;
+    return async () => {
+      await api.updateProduct(product.id, { aliases: prev });
+      for (const o of owners.keys()) await api.updateProduct(o.id, { aliases: o.aliases });
+    };
   }
 
   /** Carga el catálogo predeterminado (solo lo que falta) con Deshacer. */
