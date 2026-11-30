@@ -2,7 +2,7 @@
   Vista Catálogo de productos: los "modelos" que se recuerdan aunque se borren del inventario.
   Se rellena sola al añadir/editar en el inventario. Tocar = editar · carrito = a la lista de la compra
   · "+" = añadir al inventario (si ya hay, entra como lote nuevo con la fecha de hoy).
-  Filtro por categoría (chips) · al final, cargar/quitar el catálogo predeterminado (solo los que
+  Filtro Todos/Alimentos/Hogar (por ubicación) y por categoría (chips) · al final, cargar/quitar el catálogo predeterminado (solo los que
   no se han tocado: editarlos o usarlos en el inventario los hace tuyos).
 -->
 <script lang="ts">
@@ -14,6 +14,8 @@
   import {
     formatQty,
     isoInDays,
+    KINDS,
+    kindOf,
     LOCATIONS,
     LOW_ALERTS,
     norm,
@@ -22,16 +24,20 @@
     unitLabel,
   } from '../labels';
   import { toast } from '../toast.svelte';
-  import type { Product } from '../types';
+  import type { Kind, Product } from '../types';
   import NavBar from './NavBar.svelte';
   import ProductDialog from './ProductDialog.svelte';
 
   let dialog: ProductDialog;
   let query = $state('');
   let category = $state<string | null>(null);
+  let kind = $state<Kind | null>(null); // null = todos
 
+  const ofKind = $derived(
+    kind ? catalog.products.filter((p) => kindOf(p.location) === kind) : catalog.products,
+  );
   const categories = $derived(
-    [...new Set(catalog.products.map((p) => p.category).filter((c): c is string => !!c))].sort(
+    [...new Set(ofKind.map((p) => p.category).filter((c): c is string => !!c))].sort(
       (a, b) => a.localeCompare(b, 'es'),
     ),
   );
@@ -39,12 +45,17 @@
 
   const visible = $derived.by(() => {
     const q = norm(query.trim());
-    return catalog.products.filter(
+    return ofKind.filter(
       (p) =>
         (!category || p.category === category) &&
         (!q || norm(`${p.name} ${p.aliases.join(' ')} ${p.category ?? ''}`).includes(q)),
     );
   });
+
+  function setKind(k: Kind | null) {
+    kind = k;
+    if (category && !ofKind.some((p) => p.category === category)) category = null;
+  }
 
   const loc = (p: Product) => LOCATIONS.find((l) => l.value === p.location);
   const alertLabel = (p: Product) =>
@@ -83,6 +94,19 @@
     autocomplete="off"
     aria-label="Buscar en el catálogo"
   />
+  <div class="kinds" role="radiogroup" aria-label="Tipo de producto">
+    {#each [{ value: null, label: 'Todos', icon: null }, ...KINDS] as k (k.value)}
+      <button
+        type="button"
+        role="radio"
+        class="chip"
+        class:active={kind === k.value}
+        aria-checked={kind === k.value}
+        onclick={() => setKind(k.value)}
+        >{#if k.icon}<Icon name={k.icon} />{/if}{k.label}</button
+      >
+    {/each}
+  </div>
   {#if categories.length > 1}
     <nav class="hscroll cats" aria-label="Categoría" use:dragScroll>
       <button class="chip" class:active={!category} onclick={() => (category = null)}>Todas</button>
@@ -179,6 +203,14 @@
 <ProductDialog bind:this={dialog} />
 
 <style>
+  .kinds {
+    display: flex;
+    gap: var(--sp-1);
+  }
+  .kinds .chip {
+    flex: 1;
+    justify-content: center;
+  }
   .row {
     display: flex;
     align-items: center;

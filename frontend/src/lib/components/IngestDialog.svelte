@@ -3,6 +3,8 @@
   - Voz (openVoice): reconocimiento del navegador si existe y la página es segura (HTTPS/localhost);
     si no, un campo de texto donde usar el micrófono del teclado del móvil (o escribir
     «2 l de leche, pan y 6 huevos»). El texto manda: la vista previa se recalcula al editarlo.
+  - Escribir (openText): lo mismo sin micrófono, con un campo grande para escribir o pegar una lista
+    (un producto por línea, cantidad delante: «12 Huevos», «una docena de huevos»).
   - Ticket (openTicket): foto (OCR en el servidor) o ticket digital PDF (su texto, sin OCR) →
     filas a incluir o no.
   - Al añadir, cada fila tiene botón de ubicación (toque = siguiente) y un desplegable para ajustarla
@@ -29,6 +31,8 @@
   import {
     formatEuros,
     formatQty,
+    kindOf,
+    locationsOf,
     LOCATIONS,
     pluralLots,
     shortDate,
@@ -83,6 +87,7 @@
   let textArea = $state<HTMLTextAreaElement>();
 
   let mode = $state<'voice' | 'ticket'>('voice');
+  let typed = $state(false); // modo «Escribir»: voz sin micrófono (lista escrita o pegada)
   let target = $state<Target>('inventory');
   let location = $state<Location>('fridge');
   let text = $state('');
@@ -161,7 +166,7 @@
 
   function reset(t: Target) {
     target = t;
-    location = ui.tab === 'all' ? ui.lastLocation : ui.tab;
+    location = ui.newLocation;
     text = interim = ocrText = '';
     check = null;
     ticketRows = [];
@@ -176,9 +181,20 @@
   export function openVoice(t: Target) {
     reset(t);
     mode = 'voice';
+    typed = false;
     dialog.showModal();
     if (canListen) listen();
     else requestAnimationFrame(() => textArea?.focus()); // teclado con su micrófono
+  }
+
+  /** Lista escrita o pegada: un producto por línea o separados por comas. */
+  export function openText(t: Target, initial = '') {
+    reset(t);
+    mode = 'voice';
+    typed = true;
+    text = initial;
+    dialog.showModal();
+    requestAnimationFrame(() => textArea?.focus());
   }
 
   /** Abre el selector de foto (cámara o galería); el diálogo se abre al elegirla. */
@@ -268,9 +284,11 @@
     edit(row, { name: matchExact(name, catalog.products)?.name ?? name.trim(), learn: true });
   }
 
+  /** Siguiente ubicación del mismo inventario (alimentos u hogar); el desplegable permite todas. */
   function nextLocation(row: Row, cur: Location) {
-    const i = LOCATIONS.findIndex((l) => l.value === cur);
-    edit(row, { location: LOCATIONS[(i + 1) % LOCATIONS.length].value });
+    const locs = locationsOf(kindOf(cur));
+    const i = locs.findIndex((l) => l.value === cur);
+    edit(row, { location: locs[(i + 1) % locs.length].value });
   }
 
   const categories = $derived(
@@ -322,8 +340,8 @@
   <form onsubmit={submit}>
     <header>
       <h2 id="ingest-title">
-        <Icon name={mode === 'voice' ? 'mic' : 'receipt'} />
-        {mode === 'voice' ? 'Dictar' : 'Ticket'}
+        <Icon name={mode === 'ticket' ? 'receipt' : typed ? 'list' : 'mic'} />
+        {mode === 'ticket' ? 'Ticket' : typed ? 'Escribir' : 'Dictar'}
         <small
           >{#if consuming}← gastar del inventario{:else if action === 'freeze'}<Icon
               name="snowflake"
@@ -348,7 +366,7 @@
         {/each}
       </div>
       <div class="voice">
-        {#if canListen}
+        {#if canListen && !typed}
           <button
             type="button"
             class="mic"
@@ -361,13 +379,14 @@
         <textarea
           bind:this={textArea}
           bind:value={text}
-          rows="2"
-          placeholder={PLACEHOLDER[action]}
-          aria-label="Productos dictados"
+          rows={typed ? 6 : 2}
+          placeholder={typed && action === 'add' ? '1 Carne\n1 Leche\n12 Huevos' : PLACEHOLDER[action]}
+          aria-label={typed ? 'Lista de productos' : 'Productos dictados'}
         ></textarea>
       </div>
       <p class="hint">
-        {#if listening}Escuchando… {interim}{:else if canListen}Toca el micrófono para seguir dictando o
+        {#if typed}Un producto por línea (o separados por comas), con la cantidad delante: «12 huevos»,
+          «2 l leche», «una docena de huevos». Sin cantidad = la habitual.{:else if listening}Escuchando… {interim}{:else if canListen}Toca el micrófono para seguir dictando o
           corrige el texto.{:else}{#if voiceIssue}<strong>{VOICE_ISSUES[voiceIssue]}</strong><br />{/if}Usa el micrófono del teclado para dictar (o escribe). Separa con comas o
           «y».{/if}
       </p>

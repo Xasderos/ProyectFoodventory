@@ -1,6 +1,17 @@
 // Espejo de backend/app/schemas.py. Mantener sincronizado al cambiar el contrato de la API.
 
-export type Location = 'fridge' | 'freezer' | 'cupboard' | 'other';
+export type Location =
+  | 'fridge'
+  | 'freezer'
+  | 'cupboard'
+  | 'other'
+  // Hogar (no comida): inventario aparte, misma lista de la compra
+  | 'kitchen'
+  | 'bathroom'
+  | 'cleaning'
+  | 'storage';
+/** Inventario al que pertenece un lote: lo decide su ubicación (labels.ts kindOf). */
+export type Kind = 'food' | 'home';
 export type Unit = 'unit' | 'g' | 'kg' | 'ml' | 'l';
 /** Aviso "queda poco" en % del stock completo. 0 = al agotarse. */
 export type LowAlert = 0 | 25 | 50 | 75;

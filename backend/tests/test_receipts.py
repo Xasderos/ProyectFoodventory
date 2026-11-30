@@ -280,3 +280,17 @@ def test_scan_endpoint_validates_and_reports_missing_ocr(client, monkeypatch):
     assert r.status_code == 200 and len(out["lines"]) == 3
     assert out["store"] == "Lidl" and out["total"] == out["sum"] == 3.79
     assert out["lines"][1]["match"] == "Tomate frito"
+
+
+def test_dozen_becomes_units():
+    rec = receipts.parse_page(
+        receipts.page_from_text(
+            "Descripción  Importe\n"
+            "1 HUEVOS DOCENA L        2,40\n"
+            "2 MEDIA DOCENA HUEVOS    3,00\n"
+            "TOTAL (€)                5,40\n"
+        )
+    )
+    a, b = rec.lines
+    assert (a.name, a.quantity, a.unit) == ("Huevos", 12, Unit.unit)
+    assert (b.name, b.quantity, b.unit) == ("Huevos", 12, Unit.unit)

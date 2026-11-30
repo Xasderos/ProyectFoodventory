@@ -1,9 +1,9 @@
 // Resumen de avisos del inventario (campana de la navegación), uno por producto con su aviso más
 // urgente. Prioridad: caducado > caduca ≤1 día > ≤3 días > agotado > ≤7 días > queda poco.
 import { inventory } from './inventory.svelte';
-import { consumeOrder, expiryInfo, isLow, shortDate } from './labels';
+import { consumeOrder, expiryInfo, isLow, kindOf, shortDate } from './labels';
 import { shopping } from './shopping.svelte';
-import type { Item } from './types';
+import type { Item, Kind } from './types';
 
 export type AlertLevel = 'expired' | 'red' | 'orange' | 'empty' | 'yellow' | 'low';
 
@@ -11,6 +11,7 @@ export const ALERT_ORDER: AlertLevel[] = ['expired', 'red', 'orange', 'empty', '
 
 export interface Alert {
   key: string; // clave de producto
+  kind: Kind; // inventario donde está (alimentos/hogar)
   name: string;
   level: AlertLevel;
   text: string;
@@ -43,6 +44,7 @@ class Alerts {
       found.sort((a, b) => ALERT_ORDER.indexOf(a.level) - ALERT_ORDER.indexOf(b.level));
       out.push({
         key,
+        kind: kindOf(lots[lots.length - 1].location),
         name,
         level: found[0].level,
         text: found[0].text,

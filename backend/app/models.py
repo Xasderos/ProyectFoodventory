@@ -20,6 +20,17 @@ class Location(enum.StrEnum):
     freezer = "freezer"  # Congelador
     cupboard = "cupboard"  # Armario
     other = "other"  # Otros
+    # Hogar (no comida: papel, limpieza, higiene…): inventario aparte en la UI, misma compra.
+    # Columna VARCHAR sin CHECK: añadir valores no necesita migración.
+    kitchen = "kitchen"  # Cocina
+    bathroom = "bathroom"  # Baño
+    cleaning = "cleaning"  # Limpieza
+    storage = "storage"  # Trastero
+
+
+HOME_LOCATIONS = frozenset(
+    {Location.kitchen, Location.bathroom, Location.cleaning, Location.storage}
+)
 
 
 class Unit(enum.StrEnum):

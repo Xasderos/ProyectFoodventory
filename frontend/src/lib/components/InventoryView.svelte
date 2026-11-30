@@ -1,5 +1,5 @@
-<!-- Vista Inventario: buscador + pestañas de ubicación + caducados (aviso fijo arriba) + lista +
-     botones flotantes: ticket · dictar · + alta manual. -->
+<!-- Vista Inventario: Alimentos/Hogar + buscador + orden/filtros + pestañas de ubicación +
+     caducados (aviso fijo arriba) + lista + botones flotantes: ticket · escribir · dictar · + alta. -->
 <script lang="ts">
   import Icon from './Icon.svelte';
   import type { IconName } from '../icons';
@@ -8,15 +8,20 @@
   import { tick } from 'svelte';
   import {
     consumeOrder,
+    daysUntil,
     formatQty,
-    LOCATIONS,
+    isLow,
+    KINDS,
+    kindOf,
+    locationsOf,
     norm,
+    openLot,
     productKey,
     shortDate,
     unitLabel,
   } from '../labels';
   import type { Item } from '../types';
-  import { ui, type Tab } from '../ui.svelte';
+  import { ui, type Show, type Sort, type Tab } from '../ui.svelte';
   import ItemCard from './ItemCard.svelte';
   import IngestDialog from './IngestDialog.svelte';
   import ItemDialog from './ItemDialog.svelte';
@@ -25,6 +30,7 @@
   let dialog: ItemDialog;
   let ingestDialog: IngestDialog;
   let tabsEl: HTMLElement;
+  let filtersOpen = $state(false);
 
   // La pestaña activa siempre visible dentro de la fila desplazable.
   $effect(() => {
@@ -50,43 +56,132 @@
 
   type Group = { key: string; lots: Item[]; head: Item };
 
+  // Lotes del inventario visible (alimentos u hogar) que casan con la búsqueda.
   const searched = $derived.by(() => {
     const q = norm(ui.query.trim());
-    return q
-      ? inventory.items.filter((i) => norm(`${i.name} ${i.category ?? ''}`).includes(q))
-      : inventory.items;
+    return inventory.items.filter(
+      (i) =>
+        kindOf(i.location) === ui.kind &&
+        (!q || norm(`${i.name} ${i.category ?? ''}`).includes(q)),
+    );
   });
 
-  /** Lotes visibles agrupados por producto. head = el que se gasta primero (FEFO, con existencias).
-   * Orden: caduca antes primero, sin fecha al final, luego alfabético (igual que el backend). */
-  const groups = $derived.by(() => {
+  /** Lotes de una pestaña agrupados por producto. head = el que se gasta primero (FEFO, con
+   * existencias). */
+  function groupsOf(t: Tab): Group[] {
     const map = new Map<string, Item[]>();
     for (const i of searched) {
-      if (ui.tab !== 'all' && i.location !== ui.tab) continue;
+      if (t !== 'all' && i.location !== t) continue;
       const k = productKey(i.name);
       map.set(k, [...(map.get(k) ?? []), i]);
     }
-    const out: Group[] = [...map].map(([key, lots]) => {
+    return [...map].map(([key, lots]) => {
       lots.sort((a, b) => a.id - b.id);
       const order = consumeOrder(lots);
       return { key, lots, head: order.find((l) => l.quantity > 0) ?? order[0] };
     });
-    const exp = (g: Group) => consumeOrder(g.lots)[0].expiry_date ?? '9999';
-    return out.sort(
-      (a, b) => exp(a).localeCompare(exp(b)) || a.head.name.localeCompare(b.head.name, 'es'),
-    );
-  });
+  }
 
-  const count = (t: Tab) =>
-    t === 'all' ? searched.length : searched.filter((i) => i.location === t).length;
+  const categoryOf = (g: Group) => g.lots[g.lots.length - 1].category ?? '';
 
-  const tabs: { value: Tab; label: string; icon: IconName }[] = [
+  /** Filtros del panel: por producto (con todos sus lotes de la pestaña). Caducidad: solo lo que
+   * queda en casa (o el aviso de caducado). */
+  function passes(g: Group): boolean {
+    if (ui.categories.size && !ui.categories.has(categoryOf(g))) return false;
+    if (ui.show === 'all') return true;
+    const stock = g.lots.filter((l) => l.quantity > 0);
+    const within = (n: number) =>
+      g.lots.some((l) => l.expired_qty !== null) ||
+      stock.some((l) => l.expiry_date && daysUntil(l.expiry_date)! <= n);
+    switch (ui.show) {
+      case 'exp3':
+        return within(3);
+      case 'exp7':
+        return within(7);
+      case 'exp30':
+        return within(30);
+      case 'noexp':
+        return stock.length > 0 && stock.every((l) => !l.expiry_date);
+      case 'opened':
+        return !!openLot(g.lots);
+      case 'low':
+        return isLow(g.lots) || !stock.length;
+      case 'new':
+        return g.lots.some((l) => daysUntil(l.added_on)! >= -7);
+    }
+  }
+
+  const name = (g: Group) => g.head.name;
+  const exp = (g: Group) => consumeOrder(g.lots)[0].expiry_date ?? '9999';
+  const bought = (g: Group) => g.lots.reduce((m, l) => (l.added_on > m ? l.added_on : m), '');
+  const stockRatio = (g: Group) => {
+    const full = Math.max(...g.lots.map((l) => l.full_quantity));
+    const qty = g.lots.reduce((s, l) => s + l.quantity, 0);
+    return full > 0 ? qty / full : qty > 0 ? 1 : 0;
+  };
+  const byName = (a: Group, b: Group) => name(a).localeCompare(name(b), 'es');
+  const SORTERS: Record<Sort, (a: Group, b: Group) => number> = {
+    // caduca antes primero, sin fecha al final, luego alfabético (igual que el backend)
+    expiry: (a, b) => exp(a).localeCompare(exp(b)) || byName(a, b),
+    az: byName,
+    za: (a, b) => byName(b, a),
+    recent: (a, b) => bought(b).localeCompare(bought(a)) || byName(a, b),
+    stock: (a, b) => stockRatio(a) - stockRatio(b) || byName(a, b),
+  };
+
+  const groups = $derived(groupsOf(ui.tab).filter(passes).sort(SORTERS[ui.sort]));
+
+  const tabs = $derived<{ value: Tab; label: string; icon: IconName }[]>([
     { value: 'all', label: 'Todo', icon: 'home' },
-    ...LOCATIONS.map((l) => ({ value: l.value as Tab, label: l.label, icon: l.icon })),
+    ...locationsOf(ui.kind).map((l) => ({ value: l.value as Tab, label: l.label, icon: l.icon })),
+  ]);
+
+  // Lotes visibles por pestaña (con búsqueda y filtros).
+  const counts = $derived(
+    new Map(
+      tabs.map((t) => [
+        t.value,
+        groupsOf(t.value)
+          .filter(passes)
+          .reduce((n, g) => n + g.lots.length, 0),
+      ]),
+    ),
+  );
+
+  // Categorías del inventario visible (para el filtro); '' = sin categoría.
+  const categories = $derived(
+    [...new Set(groupsOf('all').map(categoryOf))].sort((a, b) =>
+      !a ? 1 : !b ? -1 : a.localeCompare(b, 'es'),
+    ),
+  );
+
+  const SORTS: { value: Sort; label: string }[] = [
+    { value: 'expiry', label: 'Caduca antes' },
+    { value: 'az', label: 'A–Z' },
+    { value: 'za', label: 'Z–A' },
+    { value: 'recent', label: 'Comprado reciente' },
+    { value: 'stock', label: 'Menos stock' },
   ];
+  const SHOWS: { value: Show; label: string }[] = [
+    { value: 'all', label: 'Todo' },
+    { value: 'exp3', label: 'Caduca ≤3 días' },
+    { value: 'exp7', label: '≤1 semana' },
+    { value: 'exp30', label: '≤1 mes' },
+    { value: 'noexp', label: 'Sin fecha' },
+    { value: 'opened', label: 'Abiertos' },
+    { value: 'low', label: 'Queda poco' },
+    { value: 'new', label: 'Comprado esta semana' },
+  ];
+  const filterCount = $derived(
+    (ui.show !== 'all' ? 1 : 0) + ui.categories.size + (ui.sort !== 'expiry' ? 1 : 0),
+  );
+
+  function toggleCategory(c: string) {
+    if (!ui.categories.delete(c)) ui.categories.add(c);
+  }
 
   function openNew() {
-    dialog.open(null, ui.tab === 'all' ? ui.lastLocation : ui.tab);
+    dialog.open(null, ui.newLocation);
   }
 
   // Atajos de teclado en escritorio: "n" = nuevo, "/" = buscar.
@@ -107,14 +202,98 @@
 
 <header class="top">
   <NavBar />
-  <input
-    id="search"
-    type="search"
-    placeholder="Buscar producto o categoría…"
-    bind:value={ui.query}
-    autocomplete="off"
-    aria-label="Buscar"
-  />
+  <div class="searchrow">
+    <div class="kinds" role="radiogroup" aria-label="Inventario">
+      {#each KINDS as k (k.value)}
+        <button
+          type="button"
+          role="radio"
+          aria-checked={ui.kind === k.value}
+          class:active={ui.kind === k.value}
+          title={k.label}
+          onclick={() => ui.setKind(k.value)}
+          ><Icon name={k.icon} /><span class="klabel">{k.label}</span></button
+        >
+      {/each}
+    </div>
+    <input
+      id="search"
+      type="search"
+      placeholder="Buscar…"
+      bind:value={ui.query}
+      autocomplete="off"
+      aria-label="Buscar producto o categoría"
+    />
+    <button
+      type="button"
+      class="icon filter-btn"
+      class:on={filtersOpen || filterCount > 0}
+      aria-expanded={filtersOpen}
+      aria-controls="filters"
+      aria-label="Ordenar y filtrar"
+      title="Ordenar y filtrar"
+      onclick={() => (filtersOpen = !filtersOpen)}
+      ><Icon name="sliders" />{#if filterCount}<span class="dot">{filterCount}</span>{/if}</button
+    >
+  </div>
+  {#if filtersOpen}
+    <div id="filters" class="filters">
+      <div class="frow">
+        <span class="flabel">Ordenar</span>
+        <div class="hscroll" use:dragScroll>
+          {#each SORTS as o (o.value)}
+            <button
+              type="button"
+              class="chip"
+              class:active={ui.sort === o.value}
+              aria-pressed={ui.sort === o.value}
+              onclick={() => ui.setSort(o.value)}>{o.label}</button
+            >
+          {/each}
+        </div>
+      </div>
+      <div class="frow">
+        <span class="flabel">Mostrar</span>
+        <div class="hscroll" use:dragScroll>
+          {#each SHOWS as o (o.value)}
+            <button
+              type="button"
+              class="chip"
+              class:active={ui.show === o.value}
+              aria-pressed={ui.show === o.value}
+              onclick={() => (ui.show = o.value)}>{o.label}</button
+            >
+          {/each}
+        </div>
+      </div>
+      {#if categories.length > 1 || ui.categories.size}
+        <div class="frow">
+          <span class="flabel">Categoría</span>
+          <div class="hscroll" use:dragScroll>
+            {#each categories as c (c)}
+              <button
+                type="button"
+                class="chip"
+                class:active={ui.categories.has(c)}
+                aria-pressed={ui.categories.has(c)}
+                onclick={() => toggleCategory(c)}>{c || 'Sin categoría'}</button
+              >
+            {/each}
+          </div>
+        </div>
+      {/if}
+      {#if filterCount}
+        <button
+          type="button"
+          class="link"
+          onclick={() => {
+            ui.clearFilters();
+            ui.setSort('expiry');
+          }}>Quitar orden y filtros</button
+        >
+      {/if}
+    </div>
+  {/if}
   <nav class="tabs hscroll" aria-label="Ubicación" bind:this={tabsEl} use:dragScroll>
     {#each tabs as t (t.value)}
       <button
@@ -124,7 +303,7 @@
         onclick={() => (ui.tab = t.value)}
       >
         <span class="ticon"><Icon name={t.icon} /></span>
-        <span>{t.label} <span class="count">{count(t.value)}</span></span>
+        <span>{t.label} <span class="count">{counts.get(t.value) ?? 0}</span></span>
       </button>
     {/each}
   </nav>
@@ -165,10 +344,17 @@
     </div>
   {:else if groups.length === 0}
     <div class="state">
-      {#if ui.query}
+      {#if ui.filtered}
+        <p>Nada coincide con los filtros{ui.query ? ` ni con «${ui.query}»` : ''}.</p>
+        <button class="ghost" onclick={() => ui.clearFilters()}>Quitar filtros</button>
+      {:else if ui.query}
         <p>Nada coincide con «{ui.query}».</p>
       {:else}
-        <p>Aquí no hay nada todavía.</p>
+        <p>
+          {ui.kind === 'home'
+            ? 'Aún no hay productos del hogar (papel, limpieza, higiene…).'
+            : 'Aquí no hay nada todavía.'}
+        </p>
         <button class="primary" onclick={openNew}>Añadir un producto</button>
       {/if}
     </div>
@@ -213,6 +399,12 @@
     aria-label="Leer un ticket de la compra"
     title="Ticket de la compra (foto o PDF)"
     onclick={() => ingestDialog.openTicket('inventory')}><Icon name="receipt" /></button
+  >
+  <button
+    class="mini"
+    aria-label="Añadir escribiendo una lista"
+    title="Escribir una lista («2 leche», «12 huevos»…)"
+    onclick={() => ingestDialog.openText('inventory')}><Icon name="list" /></button
   >
   <button
     class="mini"
@@ -270,6 +462,94 @@
   .expired button.keep {
     background: var(--surface);
     color: var(--exp-red);
+  }
+  .searchrow {
+    display: flex;
+    gap: var(--sp-2);
+    align-items: center;
+  }
+  .searchrow input {
+    flex: 1;
+    min-width: 0;
+  }
+  .kinds {
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 999px;
+    background: var(--chip);
+    flex: none;
+  }
+  .kinds button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 38px;
+    min-width: 40px;
+    justify-content: center;
+    padding: 0 var(--sp-3);
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-muted);
+    font-weight: 600;
+  }
+  .kinds button.active {
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.15);
+  }
+  @media (max-width: 560px) {
+    .klabel {
+      display: none;
+    }
+    .kinds button {
+      padding: 0 var(--sp-2);
+    }
+  }
+  .filter-btn {
+    position: relative;
+    flex: none;
+  }
+  .filter-btn.on {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  .dot {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--danger);
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 700;
+    line-height: 18px;
+  }
+  .filters {
+    display: grid;
+    gap: var(--sp-2);
+  }
+  .frow {
+    display: grid;
+    gap: 2px;
+  }
+  .flabel {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+  .filters .link {
+    justify-self: start;
+    min-height: 32px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font-weight: 600;
   }
   .tabs {
     padding-block: 2px; /* deja ver el anillo de foco */

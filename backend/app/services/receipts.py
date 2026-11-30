@@ -149,6 +149,8 @@ _TOTAL = re.compile(r"\b(TOTAL|A PAGAR|TARJETA|BANCARIA|EFECTIVO|IMPORTE)\b")
 _TAXES = re.compile(r"^IVA\b|BASE IMPONIBLE|CUOTA")
 _EXTRA = re.compile(r"\bBOLSAS?\b")  # se cobra (cuenta en la suma) pero no va al inventario
 _LEAD_QTY = re.compile(r"^(\d{1,2})[.,:;]?\d?$")  # «2», «1.», «1:», «2.2» (ruido del OCR)
+# «HUEVOS DOCENA», «MEDIA DOCENA»: cada envase son 12 (o 6) unidades
+_DOZEN = re.compile(r"\b(MEDIA\s+)?DOCENAS?\b")
 _SUBTOTAL = re.compile(r"\bSUBTOTAL\b")
 _HEADER = re.compile(r"\b(DESCRIPCION|ARTICULOS?|IMPORTE|P\.? ?UNIT|PRECIO|CANT|UDS)\b")
 _DISCOUNT = re.compile(r"\b(DESCUENTO|DTO|AHORRO|PROMO|OFERTA|CUPON|REBAJA|2A UD|3X2|2X1)\b")
@@ -384,6 +386,13 @@ def parse_page(page: Page) -> Receipt:
         else:
             pending = None
 
+    for ln in rec.lines:
+        if dz := _DOZEN.search(plain(ln.raw)):
+            ln.quantity, ln.unit = (ln.quantity or 1) * (6 if dz[1] else 12), Unit.unit
+            words = [w for w in ln.name.split() if w.lower() not in {"media", "docena", "docenas"}]
+            if words:
+                name = " ".join(words)
+                ln.name = name[:1].upper() + name[1:]
     if rec.lines:
         priced = [ln.price for ln in rec.lines if ln.price is not None]
         rec.sum = round(sum(priced) + discounts, 2) if priced else None

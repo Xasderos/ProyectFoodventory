@@ -1,0 +1,55 @@
+# Catálogo predeterminado del hogar (no comida). Mismo formato que data/catalog_es.txt:
+# `## Categoría` y `Nombre | cantidad unidad | ubicación | días o - | alias; alias`
+# Ubicación: HC cocina · HB baño · HL limpieza · HT trastero. Se siembra una vez (services/defaults.py).
+
+## Papel y cocina
+Papel de cocina | 1 unit | HC | - | rollo de cocina; rollos de cocina; papel cocina
+Servilletas | 1 unit | HC | - | servilletas de papel
+Papel de aluminio | 1 unit | HC | - | papel albal; rollo aluminio
+Papel de horno | 1 unit | HC | - | papel vegetal; papel sulfurizado
+Film transparente | 1 unit | HC | - | papel film; film
+Bolsas de basura | 1 unit | HC | - | bolsa de basura; bolsas basura
+Bolsas de congelación | 1 unit | HC | - | bolsas zip; bolsas congelar
+Estropajos | 1 unit | HC | - | estropajo
+Bayetas | 1 unit | HC | - | bayeta
+Lavavajillas a mano | 1 unit | HC | - | jabón de platos; fairy
+Pastillas lavavajillas | 1 unit | HC | - | detergente lavavajillas; cápsulas lavavajillas
+Sal para lavavajillas | 1 unit | HC | - | sal lavavajillas
+Abrillantador | 1 unit | HC | - | abrillantador lavavajillas
+
+## Limpieza
+Detergente ropa | 1 unit | HL | - | detergente; detergente lavadora; cápsulas lavadora
+Suavizante | 1 unit | HL | - |
+Lejía | 1 unit | HL | - |
+Friegasuelos | 1 unit | HL | - | fregasuelos
+Limpiacristales | 1 unit | HL | - |
+Limpiador multiusos | 1 unit | HL | - | multiusos
+Desengrasante | 1 unit | HL | - | quitagrasas
+Limpiador de baño | 1 unit | HL | - | antical
+Quitamanchas | 1 unit | HL | - |
+Ambientador | 1 unit | HL | - |
+Guantes de limpieza | 1 unit | HL | - | guantes de fregar
+
+## Higiene
+Papel higiénico | 1 unit | HB | - | papel wc; papel de váter
+Pañuelos de papel | 1 unit | HB | - | pañuelos; kleenex
+Champú | 1 unit | HB | - |
+Gel de ducha | 1 unit | HB | - | gel de baño
+Jabón de manos | 1 unit | HB | - | jabón líquido
+Pasta de dientes | 1 unit | HB | - | dentífrico
+Cepillo de dientes | 1 unit | HB | - | cepillos de dientes
+Enjuague bucal | 1 unit | HB | - | colutorio
+Desodorante | 1 unit | HB | - |
+Toallitas húmedas | 1 unit | HB | - | toallitas
+Compresas | 1 unit | HB | - |
+Maquinillas de afeitar | 1 unit | HB | - | cuchillas de afeitar
+Bastoncillos | 1 unit | HB | - |
+Algodón | 1 unit | HB | - | discos desmaquillantes
+Crema hidratante | 1 unit | HB | - |
+
+## Hogar
+Pilas AA | 4 unit | HT | - |
+Pilas AAA | 4 unit | HT | - |
+Bombillas | 1 unit | HT | - | bombilla
+Velas | 1 unit | HT | - |
+Cerillas | 1 unit | HT | - | mechero

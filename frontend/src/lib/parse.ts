@@ -1,5 +1,5 @@
 // Interpretación de texto libre en productos: dictado por voz («dos litros de leche, seis huevos y
-// pan») y casamiento de nombres (voz y tickets) con el catálogo. Sin dependencias ni red.
+// pan») o lista escrita (una línea por producto: «1 Carne / 1 Leche / 12 Huevos») y casamiento de nombres (voz y tickets) con el catálogo. Sin dependencias ni red.
 import { norm } from './labels';
 import type { Product, Unit } from './types';
 
@@ -103,7 +103,7 @@ const CONTAINERS = new Set(
   (
     'paquete paquetes bote botes lata latas botella botellas bolsa bolsas barra barras tarro ' +
     'tarros brick bricks caja cajas carton cartones bandeja bandejas pack packs pieza piezas ' +
-    'tableta tabletas sobre sobres manojo manojos malla mallas'
+    'tableta tabletas sobre sobres manojo manojos malla mallas rollo rollos'
   ).split(' '),
 );
 // Verbos que piden gastar/quitar del inventario («me he comido dos yogures», «se acabó la leche»).
@@ -190,6 +190,9 @@ function readNumber(tokens: string[], i: number): { value: number; next: number 
 
 function tokenize(text: string): string[] {
   return text
+    .replace(/^[ \t]*(?:[-•*·]|\d+[.)](?=\s))[ \t]*/gm, '') // viñetas «- », «• », «1) »
+    .replace(/\n+/g, ' , ') // una línea = un producto
+    .replace(/(^|\s)[x×]\s*(\d+)(?=\s|$)/gi, '$1$2') // «Huevos x12»
     .toLocaleLowerCase('es')
     .replace(/(\d)\s*(kg|g|gr|l|ml)\b/g, '$1 $2') // «2kg» → «2 kg»
     .replace(/([,;.])(?!\d)/g, ' $1 ') // signos sueltos (no decimales «1,5»)
@@ -249,6 +252,12 @@ export function parseSpoken(text: string): ParsedRow[] {
   const merged: string[] = [];
   for (let i = 0; i < tokens.length;) {
     const n = readNumber(tokens, i);
+    // «kilo y medio de patatas»: unidad sin número delante
+    if (!n && UNITS[norm(tokens[i])] && halfAfter(tokens, i + 1)) {
+      merged.push('#1.5', tokens[i]);
+      i += 3;
+      continue;
+    }
     if (!n) {
       merged.push(tokens[i++]);
       continue;
@@ -270,11 +279,19 @@ export function parseSpoken(text: string): ParsedRow[] {
     }
     i = j;
   }
-  // 2) trozos
+  // 2) trozos. Un número tras un trozo que ya tiene cantidad y nombre empieza otro producto
+  // («1 carne 1 leche 12 huevos» sin comas).
   const segments: string[][] = [[]];
+  const isName = (t: string) => {
+    const n = norm(t);
+    return !t.startsWith('#') && !UNITS[n] && !CONTAINERS.has(n) && !FILLERS.has(n);
+  };
   for (const t of merged) {
+    const cur = segments[segments.length - 1];
     if (SEPARATORS.has(norm(t))) segments.push([]);
-    else segments[segments.length - 1].push(t);
+    else if (t.startsWith('#') && cur.some((x) => x.startsWith('#')) && cur.some(isName))
+      segments.push([t]);
+    else cur.push(t);
   }
   return segments.map(parseSegment).filter((r): r is ParsedRow => !!r);
 }

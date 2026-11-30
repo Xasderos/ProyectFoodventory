@@ -1,4 +1,5 @@
-"""Catálogo predeterminado: productos comunes en España (app/data/catalog_es.txt) con alias de
+"""Catálogo predeterminado: productos comunes en España (app/data/catalog_es.txt; los del hogar en
+app/content/catalog_home_es.txt) con alias de
 ticket/marca y vida útil conservadora. Se siembra UNA vez al arrancar (seed_once, app/seed.py) y
 desde Productos se puede volver a cargar (solo añade lo que falta) o quitar (solo los que siguen
 sin tocar: `builtin`; editar o dar de alta en el inventario los hace del usuario).
@@ -19,17 +20,24 @@ from app.schemas import ProductCreate
 from app.services.catalog import key_of
 
 DATA = Path(__file__).resolve().parent.parent / "data" / "catalog_es.txt"
+HOME = Path(__file__).resolve().parent.parent / "content" / "catalog_home_es.txt"
 SEED_KEY = "default_catalog"
+SEED_HOME_KEY = "default_catalog_home"  # BD sembradas antes de existir los del hogar
 LOCATIONS = {
     "N": Location.fridge,
     "C": Location.freezer,
     "A": Location.cupboard,
     "O": Location.other,
+    "HC": Location.kitchen,
+    "HB": Location.bathroom,
+    "HL": Location.cleaning,
+    "HT": Location.storage,
 }
 
 
-def parse(text: str) -> list[ProductCreate]:
-    """`## Categoría` y luego `Nombre | cantidad unidad | N/C/A/O | días o - | alias; alias`."""
+def parse(text: str, source: str = DATA.name) -> list[ProductCreate]:
+    """`## Categoría` y luego `Nombre | cantidad unidad | ubicación | días o - | alias; alias`
+    (ubicación N/C/A/O; hogar HC cocina, HB baño, HL limpieza, HT trastero)."""
     out: list[ProductCreate] = []
     category = None
     for n, line in enumerate(text.splitlines(), 1):
@@ -54,13 +62,18 @@ def parse(text: str) -> list[ProductCreate]:
                 )
             )
         except (ValueError, KeyError) as e:
-            raise ValueError(f"{DATA.name}:{n}: {line!r} ({e})") from e
+            raise ValueError(f"{source}:{n}: {line!r} ({e})") from e
     return out
 
 
 @cache
+def home_products() -> list[ProductCreate]:
+    return parse(HOME.read_text(encoding="utf-8"), HOME.name)
+
+
+@cache
 def products() -> list[ProductCreate]:
-    return parse(DATA.read_text(encoding="utf-8"))
+    return parse(DATA.read_text(encoding="utf-8")) + home_products()
 
 
 def _loose(name: str) -> set[str]:
@@ -76,14 +89,15 @@ def _loose(name: str) -> set[str]:
     return out
 
 
-def load(db: Session) -> list[Product]:
-    """Añade los predeterminados que faltan. Devuelve los añadidos (sin commit)."""
+def load(db: Session, only: list[ProductCreate] | None = None) -> list[Product]:
+    """Añade los predeterminados que faltan (todos o solo `only`). Devuelve los añadidos (sin
+    commit)."""
     taken: set[str] = set()
     for p in db.scalars(select(Product)):
         for n in [p.name, *(p.aliases or [])]:
             taken |= _loose(n)
     added = []
-    for d in products():
+    for d in products() if only is None else only:
         if key_of(d.name) in taken or _loose(d.name) & taken:
             continue
         aliases = [a for a in d.aliases if not _loose(a) & taken]
@@ -107,10 +121,15 @@ def remove(db: Session, ids: list[int] | None = None) -> int:
 
 def seed_once(db: Session) -> int | None:
     """Primera vez (BD nueva o recién actualizada): carga el catálogo. Luego nunca más, aunque se
-    quite (el usuario decide). Devuelve cuántos ha añadido o None si ya estaba sembrado."""
-    if db.get(Meta, SEED_KEY) is not None:
+    quite (el usuario decide). Devuelve cuántos ha añadido o None si ya estaba sembrado.
+    Una BD sembrada antes de existir los del hogar los recibe una vez (solo esos)."""
+    if db.get(Meta, SEED_KEY) is None:
+        n = len(load(db))
+        db.add(Meta(key=SEED_KEY, value=str(n)))
+    elif db.get(Meta, SEED_HOME_KEY) is None:
+        n = len(load(db, home_products()))
+    else:
         return None
-    n = len(load(db))
-    db.add(Meta(key=SEED_KEY, value=str(n)))
+    db.add(Meta(key=SEED_HOME_KEY, value=str(n)))
     db.commit()
     return n

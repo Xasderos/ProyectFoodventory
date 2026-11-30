@@ -7,7 +7,7 @@
   import Icon from './Icon.svelte';
   import { catalog } from '../catalog.svelte';
   import { inventory } from '../inventory.svelte';
-  import { formatQty, LONG_PRESS_FACTOR, STEP, unitLabel } from '../labels';
+  import { formatQty, kindOf, LONG_PRESS_FACTOR, STEP, unitLabel } from '../labels';
   import { longPress } from '../longPress';
   import { shopping } from '../shopping.svelte';
   import { swipe } from '../swipe';
@@ -21,6 +21,9 @@
   // Sin lotes en casa pero en el catálogo: al comprarla se crea el lote con sus datos.
   const product = $derived(item ? undefined : catalog.find(entry.name));
   const unit = $derived(item?.unit ?? product?.unit);
+  // Del hogar (papel, limpieza…): icono junto al nombre para distinguirlo en la lista única.
+  const loc = $derived(item?.location ?? product?.location);
+  const home = $derived(!!loc && kindOf(loc) === 'home');
   const step = $derived(unit ? STEP[unit] : 1);
   const big = $derived(step * LONG_PRESS_FACTOR);
   // Lo que hay en casa, sumando todos los lotes del producto.
@@ -72,7 +75,10 @@
     use:swipe={{ onmove, onend }}
   >
     <div class="body">
-      <span class="name">{entry.name}</span>
+      <span class="name"
+        >{#if home}<span class="kind" title="Hogar" aria-label="Hogar"><Icon name="sofa" /></span
+          >{/if}{entry.name}</span
+      >
       {#if item}
         <span class="meta">Hay {formatQty(+have.toFixed(3))} {unitLabel(item.unit)}</span>
       {:else if product}
@@ -106,6 +112,10 @@
 </li>
 
 <style>
+  .kind {
+    margin-right: 6px;
+    color: var(--text-muted);
+  }
   .row {
     display: flex;
     align-items: center;

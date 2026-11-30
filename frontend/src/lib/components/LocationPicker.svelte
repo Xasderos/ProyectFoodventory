@@ -1,8 +1,10 @@
 <!-- Selector de ubicación segmentado (radios accesibles). Uso: <LocationPicker bind:value /> o
-  value + onchange (filas derivadas que no se pueden enlazar). -->
+  value + onchange (filas derivadas que no se pueden enlazar). Muestra las ubicaciones del inventario
+  de la actual (alimentos u hogar); el enlace de la leyenda lo pasa al otro inventario. -->
 <script lang="ts">
   import Icon from './Icon.svelte';
-  import { LOCATIONS } from '../labels';
+  import { KINDS, kindOf, locationsOf } from '../labels';
+  import { ui } from '../ui.svelte';
   import type { Location } from '../types';
 
   let {
@@ -10,12 +12,25 @@
     onchange,
   }: { value: Location; onchange?: (l: Location) => void } = $props();
   const name = `loc-${Math.random().toString(36).slice(2, 8)}`; // grupo único por instancia
+  const kind = $derived(kindOf(value));
+  const other = $derived(KINDS.find((k) => k.value !== kind)!);
+
+  function switchKind() {
+    const l = ui.last[other.value];
+    value = l;
+    onchange?.(l);
+  }
 </script>
 
 <fieldset>
-  <legend>Ubicación</legend>
+  <legend>
+    Ubicación
+    <button type="button" class="switch" onclick={switchKind}
+      ><Icon name={other.icon} /> Es de {other.value === 'home' ? 'hogar' : 'comida'}</button
+    >
+  </legend>
   <div class="segmented">
-    {#each LOCATIONS as l (l.value)}
+    {#each locationsOf(kind) as l (l.value)}
       <label class:active={value === l.value}>
         <input
           type="radio"
@@ -31,6 +46,24 @@
 </fieldset>
 
 <style>
+  legend {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 32px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font-weight: 600;
+    font-size: 0.8rem;
+  }
   .segmented {
     display: flex;
     gap: 4px;

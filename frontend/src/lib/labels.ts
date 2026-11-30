@@ -1,14 +1,27 @@
 // Textos de UI y reglas de presentación. Centralizado para no repetir literales.
 import type { IconName } from './icons';
-import type { Item, LowAlert, Location, Unit } from './types';
+import type { Item, Kind, LowAlert, Location, Unit } from './types';
 
 // Orden = orden de las pestañas. Mismo orden que el enum Location del backend.
-export const LOCATIONS: { value: Location; label: string; icon: IconName }[] = [
-  { value: 'fridge', label: 'Frigorífico', icon: 'fridge' },
-  { value: 'freezer', label: 'Congelador', icon: 'snowflake' },
-  { value: 'cupboard', label: 'Armario', icon: 'cupboard' },
-  { value: 'other', label: 'Otros', icon: 'package' },
+type LocationInfo = { value: Location; label: string; icon: IconName; kind: Kind };
+export const LOCATIONS: LocationInfo[] = [
+  { value: 'fridge', label: 'Frigorífico', icon: 'fridge', kind: 'food' },
+  { value: 'freezer', label: 'Congelador', icon: 'snowflake', kind: 'food' },
+  { value: 'cupboard', label: 'Armario', icon: 'cupboard', kind: 'food' },
+  { value: 'other', label: 'Otros', icon: 'package', kind: 'food' },
+  { value: 'kitchen', label: 'Cocina', icon: 'utensils', kind: 'home' },
+  { value: 'bathroom', label: 'Baño', icon: 'bath', kind: 'home' },
+  { value: 'cleaning', label: 'Limpieza', icon: 'spray', kind: 'home' },
+  { value: 'storage', label: 'Trastero', icon: 'warehouse', kind: 'home' },
 ];
+
+/** Inventarios separados (la lista de la compra es única). La ubicación decide a cuál va. */
+export const KINDS: { value: Kind; label: string; icon: IconName }[] = [
+  { value: 'food', label: 'Alimentos', icon: 'apple' },
+  { value: 'home', label: 'Hogar', icon: 'sofa' },
+];
+export const kindOf = (l: Location): Kind => LOCATIONS.find((x) => x.value === l)?.kind ?? 'food';
+export const locationsOf = (k: Kind) => LOCATIONS.filter((l) => l.kind === k);
 
 export const UNITS: { value: Unit; label: string }[] = [
   { value: 'unit', label: 'ud' },

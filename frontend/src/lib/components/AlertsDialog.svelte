@@ -3,6 +3,8 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import { ALERT_ORDER, alerts, type Alert, type AlertLevel } from '../alerts.svelte';
+  import { KINDS } from '../labels';
+  import type { Kind } from '../types';
   import { ui } from '../ui.svelte';
 
   let dialog: HTMLDialogElement;
@@ -24,10 +26,16 @@
     low: 'low',
   };
 
+  let kind = $state<Kind | null>(null); // null = todos
+  // El filtro solo se ofrece si hay avisos de los dos inventarios.
+  const mixed = $derived(new Set(alerts.list.map((a) => a.kind)).size > 1);
+  const shown = $derived(
+    mixed && kind ? alerts.list.filter((a) => a.kind === kind) : alerts.list,
+  );
   const sections = $derived(
     ALERT_ORDER.map((level) => ({
       level,
-      items: alerts.list.filter((a) => a.level === level),
+      items: shown.filter((a) => a.level === level),
     })).filter((s) => s.items.length),
   );
 
@@ -41,6 +49,7 @@
     close();
     ui.goTo(
       a.expiredLot ? `#expired-${a.expiredLot.id}` : `[data-key="${CSS.escape(a.key)}"]`,
+      a.kind,
     );
   }
 </script>
@@ -56,6 +65,22 @@
       <h2 id="alerts-title">Avisos</h2>
       <button type="button" class="icon" aria-label="Cerrar" onclick={close}><Icon name="x" /></button>
     </header>
+    {#if mixed}
+      <div class="kinds" role="radiogroup" aria-label="Inventario">
+        {#each [{ value: null, label: 'Todos', icon: null }, ...KINDS] as k (k.value)}
+          {@const n = k.value ? alerts.list.filter((a) => a.kind === k.value).length : alerts.list.length}
+          <button
+            type="button"
+            role="radio"
+            class="chip"
+            class:active={kind === k.value}
+            aria-checked={kind === k.value}
+            onclick={() => (kind = k.value)}
+            >{#if k.icon}<Icon name={k.icon} />{/if}{k.label} <small>{n}</small></button
+          >
+        {/each}
+      </div>
+    {/if}
     {#if !sections.length}
       <p class="state">Todo en orden</p>
     {:else}
@@ -83,6 +108,14 @@
 </dialog>
 
 <style>
+  .kinds {
+    display: flex;
+    gap: var(--sp-1);
+  }
+  .kinds .chip {
+    flex: 1;
+    justify-content: center;
+  }
   .wrap,
   section,
   ul {

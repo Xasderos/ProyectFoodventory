@@ -20,6 +20,7 @@
     LOW_ALERTS,
     lowThreshold,
     norm,
+    kindOf,
     openedInfo,
     productKey,
     shortDate,
@@ -375,21 +376,24 @@
     {/if}
 
     {#if editing}
+      {@const food = kindOf(editing.location) === 'food'}
       <div class="actions">
-        <button type="button" class="ghost" onclick={freeze}>
-          {#if editing.location === 'freezer'}<Icon name="fridge" /> Descongelar{:else}<Icon
-              name="snowflake"
-            /> Congelar{/if}
-        </button>
+        {#if food}
+          <button type="button" class="ghost" onclick={freeze}>
+            {#if editing.location === 'freezer'}<Icon name="fridge" /> Descongelar{:else}<Icon
+                name="snowflake"
+              /> Congelar{/if}
+          </button>
+        {/if}
         <button type="button" class="ghost" disabled={inList} onclick={addToShopping}>
           <Icon name="cart" /> {inList ? 'Ya en la compra' : 'A la compra'}
         </button>
       </div>
-      <small class="hint"
+      {#if food}<small class="hint"
         >{editing.location === 'freezer'
           ? `${frozenInfo(editing.frozen_on) ?? 'En el congelador'}. Al descongelar, gástalo en 1–2 días.`
           : 'Congelar lo pasa al congelador y alarga la caducidad (2–3 meses).'}</small
-      >
+      >{/if}
     {/if}
 
     <footer>

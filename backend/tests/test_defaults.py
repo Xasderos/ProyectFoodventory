@@ -6,7 +6,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.db import Base
-from app.models import Product
+from app.models import HOME_LOCATIONS, Meta, Product
 from app.services import defaults
 from app.services.defaults import _loose
 
@@ -68,3 +68,15 @@ def test_seed_once():
         db.commit()
         assert defaults.seed_once(db) is None  # quitado por el usuario: no vuelve
         assert db.query(Product).count() == 0
+
+
+def test_home_defaults_seeded_once_on_existing_db():
+    engine = create_engine("sqlite://", poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    with sessionmaker(bind=engine)() as db:
+        db.add(Meta(key=defaults.SEED_KEY, value="0"))  # sembrada antes de existir el hogar
+        db.commit()
+        assert defaults.seed_once(db) == len(defaults.home_products())
+        assert defaults.seed_once(db) is None
+        papel = db.query(Product).filter_by(name="Papel de cocina").one()
+        assert papel.location in HOME_LOCATIONS and papel.builtin
