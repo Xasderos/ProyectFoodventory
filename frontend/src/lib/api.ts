@@ -12,6 +12,7 @@ import type {
   PurchaseOut,
   ReceiptOut,
   Recipe,
+  RecipeInput,
   ShoppingEntry,
   ShoppingInput,
 } from './types';
@@ -119,6 +120,12 @@ export const api = {
   listRecipes: () => request<Recipe[]>('/recipes'),
   setFavorite: (id: number, favorite: boolean) =>
     request<Recipe>(`/recipes/${id}`, json('PATCH', { favorite })),
+  createRecipe: (data: RecipeInput) => request<Recipe>('/recipes', json('POST', data)),
+  updateRecipe: (id: number, data: RecipeInput) =>
+    request<Recipe>(`/recipes/${id}`, json('PUT', data)),
+  deleteRecipe: (id: number) => request<void>(`/recipes/${id}`, { method: 'DELETE' }),
+  /** Predeterminadas borradas: las de `ids` o todas. */
+  restoreRecipes: (ids?: number[]) => request<Recipe[]>('/recipes/restore', json('POST', { ids })),
 
   // Acceso
   authStatus: () => request<AuthStatus>('/auth/status'),

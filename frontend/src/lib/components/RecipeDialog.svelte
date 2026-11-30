@@ -10,6 +10,8 @@
   import { recipes, type IngState } from '../recipes.svelte';
   import type { Recipe, Unit } from '../types';
 
+  let { onedit }: { onedit: (r: Recipe) => void } = $props();
+
   let dialog: HTMLDialogElement;
   let id = $state<number | null>(null);
 
@@ -52,12 +54,23 @@
           onclick={() => recipes.toggleFavorite(s.recipe)}
           ><Icon name="star" filled={s.recipe.favorite} /></button
         >
+        <button
+          type="button"
+          class="icon"
+          aria-label="Editar receta"
+          title="Editar receta"
+          onclick={() => {
+            close();
+            onedit(s.recipe);
+          }}><Icon name="pencil" /></button
+        >
         <button type="button" class="icon" aria-label="Cerrar" onclick={close}><Icon name="x" /></button>
       </header>
 
       <div class="info">
         {#if s.recipe.minutes}<span><Icon name="clock" /> {s.recipe.minutes} min</span>{/if}
         {#if s.recipe.category}<span>{s.recipe.category}</span>{/if}
+        {#if !s.recipe.builtin}<span>Tuya</span>{/if}
         <span class="servings" role="group" aria-label="Raciones">
           <button
             class="round"
@@ -112,17 +125,30 @@
         <p class="all"><Icon name="check" /> Tienes todo para hacerla</p>
       {/if}
 
-      <section>
-        <h3>Preparación</h3>
-        <ol>
-          {#each s.recipe.steps as step, n (n)}<li>{step}</li>{/each}
-        </ol>
-      </section>
+      {#if s.recipe.steps.length}
+        <section>
+          <h3>Preparación</h3>
+          <ol>
+            {#each s.recipe.steps as step, n (n)}<li>{step}</li>{/each}
+          </ol>
+        </section>
+      {/if}
+
+      <button
+        class="ghost danger-text remove"
+        onclick={() => {
+          close();
+          recipes.remove(s.recipe);
+        }}><Icon name="trash" /> Borrar receta</button
+      >
     </div>
   {/if}
 </dialog>
 
 <style>
+  .remove {
+    justify-self: start;
+  }
   .wrap,
   section,
   ul {

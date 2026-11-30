@@ -7,10 +7,14 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import { onMount } from 'svelte';
-  import { norm } from '../labels';
+  import { norm, plural } from '../labels';
   import { MAX_MISSING, recipes, type RecipeStatus } from '../recipes.svelte';
+  import type { Recipe } from '../types';
   import NavBar from './NavBar.svelte';
+  import { dragScroll } from '../dragScroll';
   import RecipeDialog from './RecipeDialog.svelte';
+  import RecipeEditDialog from './RecipeEditDialog.svelte';
+  import SearchBox from './SearchBox.svelte';
 
   type Tab = 'suggested' | 'favorites' | 'all';
   const TABS: { value: Tab; label: string }[] = [
@@ -21,7 +25,22 @@
 
   let tab = $state<Tab>('suggested');
   let query = $state('');
+  let category = $state<string | null>(null);
   let dialog: RecipeDialog;
+  let editor: RecipeEditDialog;
+
+  // Si la categoría elegida desaparece (receta editada o borrada), se quita el filtro.
+  $effect(() => {
+    if (category && !recipes.categories.includes(category)) category = null;
+  });
+
+  function reset() {
+    query = '';
+    category = null;
+    tab = 'suggested';
+  }
+
+  const edit = (r: Recipe | null) => editor.open(r, (saved) => dialog.open(saved));
 
   onMount(() => {
     if (!recipes.loaded) recipes.load();
@@ -35,11 +54,12 @@
             .filter((s) => tab === 'all' || s.recipe.favorite)
             .sort((a, b) => a.missing - b.missing || a.recipe.name.localeCompare(b.recipe.name, 'es'));
     const q = norm(query.trim());
-    if (!q) return base;
     return base.filter(
       (s) =>
-        norm(s.recipe.name).includes(q) ||
-        s.recipe.ingredients.some((i) => [i.name, ...i.alts].some((n) => norm(n).includes(q))),
+        (!category || s.recipe.category === category) &&
+        (!q ||
+          norm(s.recipe.name).includes(q) ||
+          s.recipe.ingredients.some((i) => [i.name, ...i.alts].some((n) => norm(n).includes(q)))),
     );
   });
 
@@ -49,12 +69,12 @@
 
 <header class="top">
   <NavBar />
-  <input
-    type="search"
+  <SearchBox
     bind:value={query}
     placeholder="Buscar receta o ingrediente…"
-    aria-label="Buscar recetas"
-    autocomplete="off"
+    label="Buscar recetas"
+    resettable={tab !== 'suggested' || category !== null}
+    onreset={reset}
   />
   <div class="tabs" role="group" aria-label="Filtro">
     {#each TABS as t (t.value)}
@@ -66,6 +86,21 @@
       >
     {/each}
   </div>
+  {#if recipes.categories.length > 1}
+    <nav class="hscroll cats" aria-label="Categoría" use:dragScroll>
+      <button class="chip" class:active={!category} aria-pressed={!category} onclick={() => (category = null)}
+        >Todas</button
+      >
+      {#each recipes.categories as c (c)}
+        <button
+          class="chip"
+          class:active={category === c}
+          aria-pressed={category === c}
+          onclick={() => (category = category === c ? null : c)}>{c}</button
+        >
+      {/each}
+    </nav>
+  {/if}
 </header>
 
 <main>
@@ -78,8 +113,9 @@
     </div>
   {:else if !shown.length}
     <div class="state">
-      {#if query}
-        <p>Nada coincide con «{query}».</p>
+      {#if query || category}
+        <p>Nada coincide{query ? ` con «${query}»` : ''}{category ? ` en ${category}` : ''}.</p>
+        <button onclick={reset}>Quitar búsqueda y filtros</button>
       {:else if tab === 'favorites'}
         <p>Aún no tienes favoritas. Abre una receta y toca la estrella para guardarla.</p>
       {:else if tab === 'suggested'}
@@ -122,11 +158,30 @@
       {/each}
     </ul>
   {/if}
+  {#if recipes.loaded && recipes.hiddenCount && tab === 'all' && !query && !category}
+    <button class="ghost restore" onclick={() => recipes.restoreHidden()}
+      ><Icon name="reset" /> Restaurar {plural(recipes.hiddenCount, 'receta borrada', 'recetas borradas')}</button
+    >
+  {/if}
 </main>
 
-<RecipeDialog bind:this={dialog} />
+<button class="fab primary" aria-label="Nueva receta" title="Nueva receta" onclick={() => edit(null)}
+  ><Icon name="plus" /></button
+>
+
+<RecipeDialog bind:this={dialog} onedit={edit} />
+<RecipeEditDialog bind:this={editor} />
 
 <style>
+  .restore {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    margin: var(--sp-4) auto 0;
+  }
+  .cats {
+    padding-block: 2px;
+  }
   .tabs {
     display: flex;
     gap: var(--sp-2);

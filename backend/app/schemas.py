@@ -274,10 +274,31 @@ class ConsumeUndo(BaseModel):
 
 
 class RecipeIngredient(BaseModel):
-    name: str
+    name: str = Field(min_length=1, max_length=120)
     alts: list[str] = Field(default_factory=list)  # alternativas («Leche entera» por «… semi»)
-    quantity: float | None = None  # None = básico «al gusto»
+    quantity: float | None = Field(default=None, gt=0)  # None = básico «al gusto»
     unit: Unit | None = None
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _strip_name(cls, v):
+        return v.strip() if isinstance(v, str) else v
+
+    @field_validator("alts", mode="before")
+    @classmethod
+    def _clean_alts(cls, v):
+        return (
+            [a.strip() for a in v if isinstance(a, str) and a.strip()] if isinstance(v, list) else v
+        )
+
+    @model_validator(mode="after")
+    def _qty_unit(self):
+        # Cantidad y unidad van juntas: sin cantidad = básico; cantidad sin unidad = uds.
+        if self.quantity is None:
+            self.unit = None
+        elif self.unit is None:
+            self.unit = Unit.unit
+        return self
 
 
 class RecipeRead(BaseModel):
@@ -292,10 +313,30 @@ class RecipeRead(BaseModel):
     steps: list[str]
     favorite: bool
     builtin: bool
+    hidden: bool  # predeterminada borrada (se puede restaurar)
 
 
 class RecipeUpdate(BaseModel):
     favorite: bool
+
+
+class RecipeInput(_Normalize):
+    """Alta / edición completa de una receta propia (PUT reemplaza)."""
+
+    name: str = Field(min_length=1, max_length=120)
+    servings: int = Field(default=4, ge=1, le=50)
+    minutes: int | None = Field(default=None, ge=1, le=1440)
+    category: str | None = Field(default=None, max_length=60)
+    ingredients: list[RecipeIngredient] = Field(min_length=1)
+    steps: list[str] = Field(default_factory=list)
+    favorite: bool = False  # solo al crear (Deshacer un borrado); en PUT se ignora
+
+    @field_validator("steps", mode="before")
+    @classmethod
+    def _clean_steps(cls, v):
+        return (
+            [x.strip() for x in v if isinstance(x, str) and x.strip()] if isinstance(v, list) else v
+        )
 
 
 # ---- Tickets ----

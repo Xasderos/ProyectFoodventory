@@ -26,6 +26,7 @@
   import IngestDialog from './IngestDialog.svelte';
   import ItemDialog from './ItemDialog.svelte';
   import NavBar from './NavBar.svelte';
+  import SearchBox from './SearchBox.svelte';
 
   let dialog: ItemDialog;
   let ingestDialog: IngestDialog;
@@ -180,6 +181,16 @@
     if (!ui.categories.delete(c)) ui.categories.add(c);
   }
 
+  function resetFilters() {
+    ui.clearFilters();
+    ui.setSort('expiry');
+  }
+
+  function resetAll() {
+    ui.query = '';
+    resetFilters();
+  }
+
   function openNew() {
     dialog.open(null, ui.newLocation);
   }
@@ -216,13 +227,12 @@
         >
       {/each}
     </div>
-    <input
+    <SearchBox
       id="search"
-      type="search"
-      placeholder="Buscar…"
       bind:value={ui.query}
-      autocomplete="off"
-      aria-label="Buscar producto o categoría"
+      label="Buscar producto o categoría"
+      resettable={filterCount > 0}
+      onreset={resetAll}
     />
     <button
       type="button"
@@ -286,10 +296,7 @@
         <button
           type="button"
           class="link"
-          onclick={() => {
-            ui.clearFilters();
-            ui.setSort('expiry');
-          }}>Quitar orden y filtros</button
+          onclick={resetFilters}>Quitar orden y filtros</button
         >
       {/if}
     </div>
@@ -467,10 +474,6 @@
     display: flex;
     gap: var(--sp-2);
     align-items: center;
-  }
-  .searchrow input {
-    flex: 1;
-    min-width: 0;
   }
   .kinds {
     display: flex;

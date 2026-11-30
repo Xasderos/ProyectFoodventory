@@ -130,6 +130,18 @@ export interface Recipe {
   steps: string[];
   favorite: boolean;
   builtin: boolean;
+  hidden: boolean; // predeterminada borrada (se puede restaurar)
+}
+
+/** Alta / edición completa de una receta propia (editar una predeterminada la hace propia). */
+export interface RecipeInput {
+  name: string;
+  servings: number;
+  minutes: number | null;
+  category: string | null;
+  ingredients: RecipeIngredient[];
+  steps: string[];
+  favorite?: boolean; // solo al crear (Deshacer un borrado)
 }
 
 /** Línea interpretada de un ticket (OCR); el usuario la revisa antes de añadir. */

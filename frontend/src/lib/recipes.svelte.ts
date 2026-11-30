@@ -12,7 +12,7 @@ import { consumeOrder, expiryInfo, openedInfo, plural, productKey } from './labe
 import { convert, matchExact } from './parse';
 import { shopping } from './shopping.svelte';
 import { toast } from './toast.svelte';
-import type { Item, Recipe, RecipeIngredient, Unit } from './types';
+import type { Item, Recipe, RecipeIngredient, RecipeInput, Unit } from './types';
 
 const SERVINGS_KEY = 'fv:servings';
 /** Como mucho faltan tantos ingredientes para salir en «Sugeridas». */
@@ -162,8 +162,12 @@ class Recipes {
     };
   }
 
+  /** Las que se ven (sin las predeterminadas borradas). */
+  visible = $derived(this.list.filter((r) => !r.hidden));
+  hiddenCount = $derived(this.list.length - this.visible.length);
+
   /** Todas evaluadas (reactivo a inventario, catálogo y raciones). */
-  all = $derived(this.list.map((r) => this.status(r)));
+  all = $derived(this.visible.map((r) => this.status(r)));
 
   /** Se pueden hacer ya o faltan ≤ MAX_MISSING; primero lo que aprovecha lo abierto/por caducar. */
   suggested = $derived(
@@ -177,6 +181,64 @@ class Recipes {
           a.recipe.name.localeCompare(b.recipe.name, 'es'),
       ),
   );
+
+  /** Categorías de todas las recetas, ordenadas. */
+  categories = $derived(
+    [...new Set(this.visible.map((r) => r.category).filter((c): c is string => !!c))].sort((a, b) =>
+      a.localeCompare(b, 'es'),
+    ),
+  );
+
+  async create(data: RecipeInput): Promise<Recipe> {
+    const r = await api.createRecipe(data);
+    await this.load();
+    return r;
+  }
+
+  async update(id: number, data: RecipeInput): Promise<Recipe> {
+    const r = await api.updateRecipe(id, data);
+    await this.load();
+    return r;
+  }
+
+  /** Borra una receta con Deshacer: la propia se elimina (Deshacer la vuelve a crear igual); la
+   * predeterminada se oculta (Deshacer la restaura). */
+  async remove(recipe: Recipe) {
+    const { id, builtin, hidden: _h, ...data } = recipe;
+    this.list = builtin
+      ? this.list.map((r) => (r.id === id ? { ...r, hidden: true } : r))
+      : this.list.filter((r) => r.id !== id);
+    try {
+      await api.deleteRecipe(id);
+    } catch (e) {
+      await this.load();
+      toast.show(`No se pudo borrar: ${(e as Error).message}`);
+      return;
+    }
+    toast.show(`«${recipe.name}» borrada`, {
+      label: 'Deshacer',
+      run: async () => {
+        if (builtin) await api.restoreRecipes([id]);
+        else await api.createRecipe(data);
+        await this.load();
+      },
+    });
+  }
+
+  /** Vuelve a mostrar todas las predeterminadas borradas. */
+  async restoreHidden() {
+    try {
+      const restored = await api.restoreRecipes();
+      await this.load();
+      toast.show(
+        `${plural(restored.length, 'receta restaurada', 'recetas restauradas')}`,
+        null,
+        2500,
+      );
+    } catch (e) {
+      toast.show(`No se pudo restaurar: ${(e as Error).message}`);
+    }
+  }
 
   async toggleFavorite(recipe: Recipe) {
     const prev = recipe.favorite;

@@ -27,6 +27,7 @@
   import type { Kind, Product } from '../types';
   import NavBar from './NavBar.svelte';
   import ProductDialog from './ProductDialog.svelte';
+  import SearchBox from './SearchBox.svelte';
 
   let dialog: ProductDialog;
   let query = $state('');
@@ -87,12 +88,16 @@
 
 <header class="top">
   <NavBar />
-  <input
-    type="search"
-    placeholder="Buscar en el catálogo…"
+  <SearchBox
     bind:value={query}
-    autocomplete="off"
-    aria-label="Buscar en el catálogo"
+    placeholder="Buscar en el catálogo…"
+    label="Buscar en el catálogo"
+    resettable={kind !== null || category !== null}
+    onreset={() => {
+      query = '';
+      kind = null;
+      category = null;
+    }}
   />
   <div class="kinds" role="radiogroup" aria-label="Tipo de producto">
     {#each [{ value: null, label: 'Todos', icon: null }, ...KINDS] as k (k.value)}
