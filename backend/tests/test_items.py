@@ -68,3 +68,38 @@ def test_delete_and_404(client):
     assert client.delete(f"/api/items/{item['id']}").status_code == 204
     assert client.get(f"/api/items/{item['id']}").status_code == 404
     assert client.delete(f"/api/items/{item['id']}").status_code == 404
+
+
+def test_move_does_not_touch_catalog(client):
+    item = _create(client, name="Pollo", quantity=1, unit="kg", expiry_date="2026-12-03")
+    r = client.post(
+        f"/api/items/{item['id']}/move", json={"location": "freezer", "expiry_date": "2027-03-01"}
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["location"] == "freezer" and r.json()["expiry_date"] == "2027-03-01"
+    product = next(p for p in client.get("/api/products").json() if p["name"] == "Pollo")
+    assert product["location"] == "fridge"
+    r = client.post(
+        f"/api/items/{item['id']}/move", json={"location": "fridge", "expiry_date": None}
+    )
+    assert r.json()["location"] == "fridge" and r.json()["expiry_date"] is None
+    assert (
+        client.post(
+            "/api/items/999/move", json={"location": "fridge", "expiry_date": None}
+        ).status_code
+        == 404
+    )
+
+
+def test_move_sets_and_clears_frozen_on(client):
+    from app.config import today
+
+    item = _create(client, name="Pan")
+    move = lambda **kw: client.post(  # noqa: E731
+        f"/api/items/{item['id']}/move", json={"expiry_date": None, **kw}
+    ).json()
+    assert move(location="freezer")["frozen_on"] == today().isoformat()
+    assert move(location="freezer")["frozen_on"] == today().isoformat()  # sigue congelado
+    assert move(location="fridge")["frozen_on"] is None
+    # Deshacer: fecha explícita
+    assert move(location="freezer", frozen_on="2026-10-01")["frozen_on"] == "2026-10-01"

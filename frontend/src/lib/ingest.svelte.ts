@@ -13,8 +13,8 @@
 //   renombrada a mano), ese nombre del ticket se guarda como alias → la próxima vez casa exacto.
 import { api } from './api';
 import { catalog } from './catalog.svelte';
-import { fefo, inventory } from './inventory.svelte';
-import { formatQty, isoInDays, plural, productKey, unitLabel } from './labels';
+import { fefo, freezeTarget, inventory } from './inventory.svelte';
+import { formatQty, frozenExpiry, isoInDays, plural, productKey, unitLabel } from './labels';
 import { convert, matchExact, matchFuzzy, type ParsedRow } from './parse';
 import { shopping } from './shopping.svelte';
 import { toast } from './toast.svelte';
@@ -70,6 +70,61 @@ export function consumeAmount(
   return { qty: row.quantity === null ? stock : Math.min(r.quantity, stock), stock };
 }
 
+/** Fila revisable (voz o ticket) con lo ajustado a mano en su desplegable. */
+export type IngestRow = ParsedRow & {
+  location?: Location; // elegida para esta fila (si no, la habitual del producto)
+  expiry?: string | null; // undefined = automática (catálogo; ampliada si se congela)
+  category?: string | null;
+  learn?: boolean; // ticket: recordar el nombre leído como alias (por defecto sí)
+};
+
+export interface Plan extends Resolved {
+  location: Location;
+  expiry: string | null;
+  category: string | null;
+  base: Location; // donde iría sin tocar nada
+  known: boolean; // en catálogo o en casa: sus datos habituales no se cambian desde aquí
+  alias: string | null; // nombre del ticket que se aprenderá como alias (nuevo)
+}
+
+/** Cómo quedaría la fila al añadirla al inventario. Un producto conocido que se manda al congelador
+ * lleva la caducidad ampliada (como «Congelar»). */
+export function plan(row: IngestRow, fallback: Location, r = resolve(row)): Plan {
+  const p = r.product;
+  const last = r.lots[r.lots.length - 1];
+  const known = !!(p || last);
+  const base = p?.location ?? last?.location ?? fallback;
+  const baseExpiry = p?.expiry_days != null ? isoInDays(p.expiry_days) : null;
+  const category =
+    row.category !== undefined ? row.category : (p?.category ?? last?.category ?? null);
+  const location = row.location ?? base;
+  const expiry =
+    row.expiry !== undefined
+      ? row.expiry
+      : location === 'freezer' && base !== 'freezer'
+        ? frozenExpiry(baseExpiry, category)
+        : baseExpiry;
+  const alias =
+    row.source &&
+    p &&
+    row.learn !== false &&
+    productKey(row.source) !== productKey(p.name) &&
+    !catalog.byKey.has(productKey(row.source))
+      ? row.source.trim()
+      : null;
+  return { ...r, location, expiry, category, base, known, alias };
+}
+
+/** Voz «congela el pollo»: todos sus lotes en casa fuera del congelador. «Descongela…»: solo el
+ * lote congelado que se gastará primero (lo que se va a comer). */
+export function freezeLots(row: ParsedRow, frozen: boolean, r = resolve(row)): Item[] {
+  if (!frozen) {
+    const lot = freezeTarget(r.lots, false);
+    return lot ? [lot] : [];
+  }
+  return r.lots.filter((l) => l.quantity > 0 && l.location !== 'freezer');
+}
+
 export type TicketRow = ParsedRow & { raw: string; price: number | null };
 
 /** Líneas del ticket → filas, con el nombre del catálogo si casa (lo decide el servidor, que
@@ -99,40 +154,63 @@ class Ingest {
     return { rows: ticketRows(out.lines), text: out.text, store, total, sum };
   }
 
-  async toInventory(rows: ParsedRow[], location: Location) {
+  /** Alta al inventario. Lo elegido en la fila (ubicación, caducidad) se aplica al lote con
+   * `move`, sin tocar el catálogo: congelar algo una vez no cambia dónde se guarda siempre. Un
+   * producto nuevo sí se crea con lo elegido (es su primera vez: el catálogo lo aprende). */
+  async toInventory(rows: IngestRow[], location: Location) {
     const undo: Undo[] = [];
     let bought = 0;
     let failed = 0;
     const used = new Set<number>(); // entradas ya tachadas en esta tanda (mismo producto 2 veces)
     for (const row of rows) {
-      const r = resolve(row);
+      const r = plan(row, location);
       if (r.entry && used.has(r.entry.id)) r.entry = undefined;
       if (r.entry) used.add(r.entry.id);
       try {
+        let item: Item;
         if (r.entry?.item_id != null && r.lots.length) {
           const out = await api.purchase(r.entry.id, r.quantity);
           undo.push(() => shopping.undoPurchase(out, false));
           bought++;
-          continue;
+          if (!out.item) continue;
+          item = out.item;
+        } else {
+          const p = r.product;
+          const last = r.lots[r.lots.length - 1];
+          item = await api.createItem({
+            name: r.name,
+            quantity: r.quantity,
+            unit: r.unit,
+            location: r.known ? r.base : r.location,
+            category: r.category,
+            expiry_date: !r.known
+              ? r.expiry
+              : p?.expiry_days != null
+                ? isoInDays(p.expiry_days)
+                : null,
+            low_alert: p ? p.low_alert : (last?.low_alert ?? 0),
+            notes: null,
+          });
+          const id = item.id;
+          undo.push(() => api.deleteItem(id));
+          if (r.entry) {
+            const e = r.entry; // texto libre: ya está comprado
+            await api.deleteShopping(e.id);
+            undo.push(() => api.addShopping({ name: e.name, quantity: e.quantity }));
+            bought++;
+          }
         }
-        const p = r.product;
-        const last = r.lots[r.lots.length - 1];
-        const item = await api.createItem({
-          name: r.name,
-          quantity: r.quantity,
-          unit: r.unit,
-          location: p?.location ?? last?.location ?? location,
-          category: p?.category ?? last?.category ?? null,
-          expiry_date: p?.expiry_days != null ? isoInDays(p.expiry_days) : null,
-          low_alert: p ? p.low_alert : (last?.low_alert ?? 0),
-          notes: null,
-        });
-        undo.push(() => api.deleteItem(item.id));
-        if (r.entry) {
-          const e = r.entry; // texto libre: ya está comprado
-          await api.deleteShopping(e.id);
-          undo.push(() => api.addShopping({ name: e.name, quantity: e.quantity }));
-          bought++;
+        // Caducidad: la elegida; si no, la del lote recién creado/comprado (ampliada al congelarlo).
+        const expiry =
+          row.expiry !== undefined
+            ? row.expiry
+            : r.location === 'freezer' && item.location !== 'freezer'
+              ? frozenExpiry(item.expiry_date, r.category)
+              : item.expiry_date;
+        if (item.location !== r.location || item.expiry_date !== expiry) {
+          const prev = { id: item.id, location: item.location, expiry: item.expiry_date };
+          await api.moveItem(item.id, r.location, expiry);
+          undo.push(() => api.moveItem(prev.id, prev.location, prev.expiry));
         }
       } catch {
         failed++;
@@ -184,6 +262,14 @@ class Ingest {
     await this.finish(undo, msg);
   }
 
+  /** «Congela/descongela…»: mueve esos lotes (sin tocar el catálogo); 1 Deshacer. */
+  async freeze(rows: ParsedRow[], frozen: boolean) {
+    const lots = new Map<number, Item>();
+    for (const row of rows) for (const l of freezeLots(row, frozen)) lots.set(l.id, l);
+    if (!lots.size) toast.show(frozen ? 'Nada que congelar' : 'Nada que descongelar');
+    else await inventory.freeze([...lots.values()], frozen);
+  }
+
   /** «Ya no necesito…»: quita esas entradas de la lista de la compra; 1 Deshacer. */
   async remove(rows: ParsedRow[]) {
     const undo: Undo[] = [];
@@ -212,7 +298,7 @@ class Ingest {
     );
   }
 
-  async toShopping(rows: ParsedRow[]) {
+  async toShopping(rows: IngestRow[]) {
     const undo: Undo[] = [];
     let failed = 0;
     for (const row of rows) {
@@ -239,10 +325,11 @@ class Ingest {
   }
 
   /** Nombres del ticket que han acabado en otro producto del catálogo → alias de ese producto. */
-  private async learn(rows: ParsedRow[], undo: Undo[]) {
+  private async learn(rows: IngestRow[], undo: Undo[]) {
     const byProduct = new Map<Product, string[]>();
     for (const row of rows) {
-      const p = row.source ? matchExact(row.name, catalog.products) : undefined;
+      const p =
+        row.source && row.learn !== false ? matchExact(row.name, catalog.products) : undefined;
       if (p && row.source && productKey(row.source) !== productKey(p.name))
         byProduct.set(p, [...(byProduct.get(p) ?? []), row.source]);
     }

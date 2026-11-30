@@ -57,6 +57,9 @@ class Item(Base):
     expired_qty: Mapped[float | None] = mapped_column(Float)
     # Fecha en que se abrió el lote (botón «Abrir»). None = cerrado. Se limpia al reponerlo.
     opened_on: Mapped[date | None] = mapped_column(Date)
+    # Fecha en que se congeló (POST /move al congelador). None = no congelado aquí (o comprado
+    # congelado). Se limpia al sacarlo del congelador o al reponer el lote.
+    frozen_on: Mapped[date | None] = mapped_column(Date)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_now, onupdate=_now

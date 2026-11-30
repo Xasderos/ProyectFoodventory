@@ -219,7 +219,7 @@ def restock(db: Session, item: Item, qty: float) -> tuple[Item, bool]:
         return lot, True
     item.quantity = round(qty, 3)
     item.added_on = today()
-    item.opened_on = None  # repuesto = envase nuevo
+    item.opened_on = item.frozen_on = None  # repuesto = envase nuevo
     if product and product.expiry_days is not None:
         item.expiry_date = expiry
     sync_item(db, item)

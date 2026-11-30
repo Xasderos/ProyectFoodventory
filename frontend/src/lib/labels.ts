@@ -167,6 +167,35 @@ export function expiryInfo(iso: string | null): {
   return { state, text: `Cad. ${date}` };
 }
 
+// ---- Congelar ----
+/** Caducidad al congelar: conservadora (un congelador doméstico aguanta más). Carne, pescado,
+ * verdura y fruta 3 meses; el resto (pan, cocinados, embutido, lácteos…) 2 meses. Nunca la acorta. */
+const freezeDays = (category: string | null) =>
+  /carne|pescado|marisco|verdura|fruta|ave\b/.test(norm(category ?? '')) ? 85 : 56;
+
+export function frozenExpiry(expiry: string | null, category: string | null): string {
+  const d = isoInDays(freezeDays(category));
+  return expiry && expiry > d ? expiry : d;
+}
+
+/** Al descongelar va al frigorífico y hay que gastarlo pronto: 1 día carne/pescado, 2 el resto. */
+export function thawedExpiry(expiry: string | null, category: string | null): string {
+  const d = isoInDays(/carne|pescado|marisco|ave\b/.test(norm(category ?? '')) ? 1 : 2);
+  return expiry && expiry < d ? expiry : d;
+}
+
+/** «Congelado hace 3 semanas»: tiempo en el congelador (sin color: no es urgente). */
+export function frozenInfo(iso: string | null): string | null {
+  const n = daysUntil(iso);
+  if (n === null) return null;
+  const d = Math.max(0, -n);
+  if (d === 0) return 'Congelado hoy';
+  if (d === 1) return 'Congelado ayer';
+  if (d < 14) return `Congelado hace ${d} días`;
+  if (d < 60) return `Congelado hace ${Math.floor(d / 7)} semanas`;
+  return `Congelado hace ${Math.floor(d / 30)} meses`;
+}
+
 // ---- Abierto ----
 /** Días abierto → color: verde ≤2, amarillo 3–4, rojo ≥5. */
 export type OpenState = 'fresh' | 'yellow' | 'red';

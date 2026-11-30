@@ -131,12 +131,26 @@ const NEED = new Set(
 );
 // En la vista Compra, «quita…» se refiere a la lista (en el inventario es gastar).
 const LIST_REMOVE = new Set('quita quitar quite quitamos quitad saca sacar'.split(' '));
+// Congelar/descongelar lotes que ya están en casa («congela el pollo», «he descongelado el pan»).
+const FREEZE_VERBS = new Set(
+  'congela congelar congelado congelada congelados congeladas congele congelo congelamos'.split(
+    ' ',
+  ),
+);
+const THAW_VERBS = new Set(
+  (
+    'descongela descongelar descongelado descongelada descongelados descongeladas descongele ' +
+    'descongelo descongelamos saca sacar'
+  ).split(' '),
+);
 // Auxiliares y pronombres que preceden al verbo («me he», «se ha», «ya hemos»).
 const AUX = new Set('me nos se te ya he hemos ha han has hay'.split(' '));
 const FILLERS = new Set([
   ...ADD_VERBS,
   ...CONSUME_VERBS,
   ...REMOVE_VERBS,
+  ...FREEZE_VERBS,
+  ...THAW_VERBS,
   ...NEED,
   ...AUX,
   ...(
@@ -188,11 +202,12 @@ function halfAfter(tokens: string[], i: number): boolean {
   return tokens[i] === 'y' && ['medio', 'media'].includes(norm(tokens[i + 1] ?? ''));
 }
 
-export type Intent = 'add' | 'consume' | 'remove';
+export type Intent = 'add' | 'consume' | 'remove' | 'freeze' | 'thaw';
 
 /** Intención del dictado por su primer verbo: «gasta…», «me he comido…» → consume; «añade…»,
  * «he comprado…» → add; «ya no necesito…», «no hace falta…», «borra…» → remove (quitar de la
- * lista de la compra; en la vista Compra también «quita…»). null si no empieza por un verbo conocido. */
+ * lista de la compra; en la vista Compra también «quita…»); «congela…» → freeze; «descongela…»,
+ * «saca del congelador…» → thaw. null si no empieza por un verbo conocido. */
 export function intentOf(
   text: string,
   where: 'inventory' | 'shopping' = 'inventory',
@@ -207,6 +222,10 @@ export function intentOf(
       return NEED.has(tokens[j] ?? '') ? 'remove' : null;
     }
     if (REMOVE_VERBS.has(n) || (where === 'shopping' && LIST_REMOVE.has(n))) return 'remove';
+    if (FREEZE_VERBS.has(n)) return 'freeze';
+    // «saca del congelador…» = descongelar; «saca…» a secas sigue siendo gastar
+    if (THAW_VERBS.has(n) && (n.startsWith('descong') || /\bcongelador\b/.test(tokens.join(' '))))
+      return 'thaw';
     if (CONSUME_VERBS.has(n)) return 'consume';
     if (ADD_VERBS.has(n)) return 'add';
     return null;
@@ -216,9 +235,15 @@ export function intentOf(
 
 /** Texto dictado → productos. Separa por comas, «y», «más»… sin romper «treinta y dos». */
 export function parseSpoken(text: string): ParsedRow[] {
-  // «… de la lista (de la compra)», «a la compra»: no es parte del nombre
+  // «… de la lista (de la compra)», «a la compra», «al congelador»: no es parte del nombre
   const tokens = tokenize(
-    text.replace(/\b(?:de|a|en)\s+(?:la\s+)?(?:lista|compra)(?:\s+de\s+la\s+compra)?\b/gi, ' '),
+    text
+      .replace(/\b(?:de|a|en)\s+(?:la\s+)?(?:lista|compra)(?:\s+de\s+la\s+compra)?\b/gi, ' ')
+      // «… al/del/en el congelador», «… a la nevera»: destino, no parte del nombre
+      .replace(
+        /\b(?:al|del|en\s+el|a\s+la|de\s+la|en\s+la)\s+(?:congelador|frigo|frigor[ií]fico|nevera)\b/gi,
+        ' ',
+      ),
   );
   // 1) números a cifras (#n) para que la «y» de «treinta y dos» o «kilo y medio» no corte
   const merged: string[] = [];

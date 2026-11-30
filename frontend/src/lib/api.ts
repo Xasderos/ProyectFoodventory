@@ -6,6 +6,7 @@ import type {
   Item,
   ItemCreateInput,
   ItemInput,
+  Location,
   Product,
   ProductInput,
   PurchaseOut,
@@ -65,6 +66,13 @@ export const api = {
     request<Item>(`/items/${id}/adjust`, json('POST', { delta, track })),
   openItem: (id: number, opened_on: string | null) =>
     request<Item>(`/items/${id}/open`, json('POST', { opened_on })),
+  /** frozen_on omitido = lo decide el servidor (hoy al congelar, null al sacarlo). */
+  moveItem: (
+    id: number,
+    location: Location,
+    expiry_date: string | null,
+    frozen_on?: string | null,
+  ) => request<Item>(`/items/${id}/move`, json('POST', { location, expiry_date, frozen_on })),
   deleteItem: (id: number) => request<void>(`/items/${id}`, { method: 'DELETE' }),
   resolveExpired: (id: number, keep: boolean) =>
     request<Item>(`/items/${id}/resolve-expired`, json('POST', { keep })),

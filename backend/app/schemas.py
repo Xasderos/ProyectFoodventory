@@ -38,6 +38,7 @@ class ItemCreate(ItemBase):
     full_quantity: float | None = Field(default=None, ge=0)
     added_on: date | None = None
     opened_on: date | None = None
+    frozen_on: date | None = None
 
 
 class ItemUpdate(_Normalize):
@@ -89,6 +90,16 @@ class ItemOpen(BaseModel):
     opened_on: date | None
 
 
+class ItemMove(BaseModel):
+    """Congelar/descongelar o colocar un lote recién comprado: ubicación y caducidad tal cual
+    (la regla de días la decide el cliente). No toca el catálogo: es una acción puntual."""
+
+    location: Location
+    expiry_date: date | None
+    # Si se omite: hoy al entrar en el congelador, None al salir. Explícito solo para deshacer.
+    frozen_on: date | None = None
+
+
 class ItemRead(ItemBase):
     model_config = ConfigDict(from_attributes=True)
 
@@ -97,6 +108,7 @@ class ItemRead(ItemBase):
     added_on: date  # fecha de compra del lote (varios Items con el mismo nombre = lotes)
     expired_qty: float | None = None  # != None: dado por agotado al caducar (aviso «Caducado»)
     opened_on: date | None = None  # abierto desde (None = cerrado)
+    frozen_on: date | None = None  # congelado desde (None = no congelado con «Congelar»)
     created_at: datetime
     updated_at: datetime
 

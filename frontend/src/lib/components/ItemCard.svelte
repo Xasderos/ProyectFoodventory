@@ -11,13 +11,14 @@
 -->
 <script lang="ts">
   import Icon from './Icon.svelte';
-  import { inventory } from '../inventory.svelte';
+  import { freezeTarget, inventory } from '../inventory.svelte';
   import {
     expiryInfo,
     formatQty,
     isLow,
     LOCATIONS,
     LONG_PRESS_FACTOR,
+    frozenInfo,
     openedInfo,
     openLot,
     pluralLots,
@@ -77,6 +78,25 @@
   const openedLot = $derived(nested ? openLot([item]) : openLot(shown));
   const opened = $derived(openedInfo(openedLot?.opened_on ?? null));
   const canOpen = $derived(!nested && !openedLot && qty > 0);
+  // Congelado: el lote del congelador que lleva más tiempo. Botón de un toque: congela el lote del
+  // frigorífico que se gastará el último; si no hay y sí en el congelador, descongela el primero.
+  const frozen = $derived(
+    frozenInfo(
+      shown
+        .filter((l) => l.quantity > 0 && l.location === 'freezer' && l.frozen_on)
+        .map((l) => l.frozen_on!)
+        .sort()[0] ?? null,
+    ),
+  );
+  const freezeLot = $derived(
+    nested || qty === 0
+      ? undefined
+      : freezeTarget(
+          shown.filter((l) => l.location === 'fridge'),
+          true,
+        ),
+  );
+  const thawLot = $derived(nested || qty === 0 || freezeLot ? undefined : freezeTarget(shown, false));
   const locs = $derived(
     LOCATIONS.filter((l) => shown.some((i) => i.location === l.value)),
   );
@@ -225,6 +245,7 @@
         {#if expiry.text && item.expired_qty === null}<span class="badge {expiry.state}"
             >{expiry.text}</span
           >{/if}
+        {#if frozen}<span class="badge frozen"><Icon name="snowflake" /> {frozen}</span>{/if}
         {#if opened}<span class="badge open-{opened.state}"><Icon name="opened" /> {opened.text}</span>{/if}
         {#if lowText}<span class="badge low">{lowText}</span>{/if}
         {#if inList && !nested}<span title="En la lista de la compra"><Icon name="cart" /></span>{/if}
@@ -238,6 +259,19 @@
         aria-label="Abrir {item.name}"
         title="Marcar como abierto (el lote que se gasta primero)"
         onclick={() => inventory.open(shown)}>Abrir</button
+      >
+    {/if}
+
+    {#if freezeLot || thawLot}
+      <button
+        class="open-btn freeze-btn"
+        data-noswipe
+        aria-label="{freezeLot ? 'Congelar' : 'Descongelar'} {item.name}"
+        title={freezeLot
+          ? 'Congelar (el lote que se gastará el último; alarga la caducidad)'
+          : 'Descongelar (al frigorífico; gástalo en 1–2 días)'}
+        onclick={() => inventory.freeze([(freezeLot ?? thawLot)!], !!freezeLot)}
+        ><Icon name={freezeLot ? 'snowflake' : 'fridge'} /></button
       >
     {/if}
 
@@ -360,6 +394,14 @@
     background: none;
     color: var(--text-muted);
     font-size: 0.8rem;
+  }
+  .freeze-btn {
+    width: 40px;
+    padding: 0;
+    font-size: 1rem;
+  }
+  .badge.frozen {
+    color: var(--accent);
   }
   .card.dragging {
     transition: none;

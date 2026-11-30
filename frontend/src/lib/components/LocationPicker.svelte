@@ -1,10 +1,14 @@
-<!-- Selector de ubicación segmentado (radios accesibles). Uso: <LocationPicker bind:value /> -->
+<!-- Selector de ubicación segmentado (radios accesibles). Uso: <LocationPicker bind:value /> o
+  value + onchange (filas derivadas que no se pueden enlazar). -->
 <script lang="ts">
   import Icon from './Icon.svelte';
   import { LOCATIONS } from '../labels';
   import type { Location } from '../types';
 
-  let { value = $bindable() }: { value: Location } = $props();
+  let {
+    value = $bindable(),
+    onchange,
+  }: { value: Location; onchange?: (l: Location) => void } = $props();
   const name = `loc-${Math.random().toString(36).slice(2, 8)}`; // grupo único por instancia
 </script>
 
@@ -13,7 +17,13 @@
   <div class="segmented">
     {#each LOCATIONS as l (l.value)}
       <label class:active={value === l.value}>
-        <input type="radio" {name} value={l.value} bind:group={value} />
+        <input
+          type="radio"
+          {name}
+          value={l.value}
+          bind:group={value}
+          onchange={() => onchange?.(l.value)}
+        />
         <Icon name={l.icon} /> {l.label}
       </label>
     {/each}

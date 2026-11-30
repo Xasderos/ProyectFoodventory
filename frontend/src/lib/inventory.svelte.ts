@@ -9,6 +9,8 @@ import { catalog } from './catalog.svelte';
 import {
   consumeOrder,
   formatQty,
+  frozenExpiry,
+  thawedExpiry,
   isoInDays,
   MAX_EMPTY_LOTS,
   pluralLots,
@@ -17,7 +19,7 @@ import {
 } from './labels';
 import { shopping } from './shopping.svelte';
 import { toast } from './toast.svelte';
-import type { Item, ItemCreateInput, ItemInput, ShoppingEntry } from './types';
+import type { Item, ItemCreateInput, ItemInput, Location, ShoppingEntry } from './types';
 
 class Inventory {
   items = $state<Item[]>([]);
@@ -209,6 +211,62 @@ class Inventory {
     }
   }
 
+  /** Congelar (→ congelador, caducidad ampliada) o descongelar (→ frigorífico, gastar pronto)
+   * esos lotes. No toca el catálogo. Optimista, 1 Deshacer para todos. */
+  async freeze(lots: Item[], frozen: boolean) {
+    const done: { lot: Item; prev: Pick<Item, 'location' | 'expiry_date' | 'frozen_on'> }[] = [];
+    for (const lot of lots) {
+      const cur = this.items.find((i) => i.id === lot.id);
+      if (!cur) continue;
+      const prev = {
+        location: cur.location,
+        expiry_date: cur.expiry_date,
+        frozen_on: cur.frozen_on,
+      };
+      const expiry = (frozen ? frozenExpiry : thawedExpiry)(cur.expiry_date, cur.category);
+      if (await this.move(cur, frozen ? 'freezer' : 'fridge', expiry))
+        done.push({ lot: cur, prev });
+    }
+    if (!done.length) return;
+    const names = [...new Set(done.map((d) => d.lot.name))].join(', ');
+    toast.show(frozen ? `Congelado: ${names}` : `Descongelado (al frigorífico): ${names}`, {
+      label: 'Deshacer',
+      run: async () => {
+        for (const { lot, prev } of done)
+          await this.move(lot, prev.location, prev.expiry_date, prev.frozen_on);
+      },
+    });
+  }
+
+  private async move(
+    lot: Item,
+    location: Location,
+    expiry: string | null,
+    frozenOn?: string | null,
+  ): Promise<boolean> {
+    const cur = this.items.find((i) => i.id === lot.id);
+    if (!cur) return false;
+    const prev = { location: cur.location, expiry_date: cur.expiry_date, frozen_on: cur.frozen_on };
+    const frozen_on =
+      frozenOn !== undefined
+        ? frozenOn
+        : location !== 'freezer'
+          ? null
+          : cur.location === 'freezer'
+            ? cur.frozen_on
+            : isoInDays(0);
+    Object.assign(cur, { location, expiry_date: expiry, frozen_on });
+    try {
+      this.replace(await api.moveItem(lot.id, location, expiry, frozenOn));
+      shopping.load();
+      return true;
+    } catch (e) {
+      Object.assign(cur, prev);
+      toast.show(`No se pudo mover: ${(e as Error).message}`);
+      return false;
+    }
+  }
+
   /** Borra y ofrece "Deshacer" (recrea el lote con los mismos datos y fecha).
    * toShopping: además lo apunta en la compra (texto libre; deshacer lo quita). */
   async remove(item: Item, { toShopping = false } = {}) {
@@ -248,6 +306,14 @@ class Inventory {
 }
 
 export const inventory = new Inventory();
+
+/** Lote a congelar (el que se gastará el último) o a descongelar (el que se gastará primero). */
+export function freezeTarget(lots: Item[], frozen: boolean): Item | undefined {
+  const c = consumeOrder(
+    lots.filter((l) => l.quantity > 0 && (l.location === 'freezer') !== frozen),
+  );
+  return frozen ? c[c.length - 1] : c[0];
+}
 
 /** Reparto FEFO de `amount` entre los lotes: [lote, cantidad a quitar]. `stock` = lo disponible de
  * cada lote (por defecto su cantidad; al gastar varias filas seguidas, lo que queda tras las previas). */

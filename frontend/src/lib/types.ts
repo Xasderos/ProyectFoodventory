@@ -21,6 +21,7 @@ export type ItemCreateInput = ItemInput & {
   full_quantity?: number;
   added_on?: string;
   opened_on?: string | null;
+  frozen_on?: string | null;
 };
 
 export interface Item extends ItemInput {
@@ -29,6 +30,7 @@ export interface Item extends ItemInput {
   added_on: string; // fecha de compra del lote (ISO). Mismo nombre = lotes del mismo producto
   expired_qty: number | null; // != null: dado por agotado al caducar (aviso «Caducado»)
   opened_on: string | null; // abierto desde (ISO); null = cerrado
+  frozen_on: string | null; // congelado desde (ISO; «Congelar»); null = no
   created_at: string;
   updated_at: string;
 }

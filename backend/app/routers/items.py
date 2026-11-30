@@ -7,12 +7,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.config import today
 from app.db import get_db
 from app.models import Item, Location
 from app.schemas import (
     ExpiredResolve,
     ExpiredRestore,
     ItemCreate,
+    ItemMove,
     ItemOpen,
     ItemRead,
     ItemUpdate,
@@ -138,6 +140,24 @@ def open_item(item_id: int, data: ItemOpen, db: DB):
     """Botón «Abrir» (fecha) o cerrarlo (null). No toca existencias ni catálogo."""
     item = _get_or_404(db, item_id)
     item.opened_on = data.opened_on
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+@router.post("/{item_id}/move", response_model=ItemRead)
+def move_item(item_id: int, data: ItemMove, db: DB):
+    """Congelar/descongelar (y su deshacer) o colocar un lote al darlo de alta desde un ticket.
+    Sin catalog.remember: el producto conserva su ubicación y vida útil habituales."""
+    item = _get_or_404(db, item_id)
+    if "frozen_on" in data.model_fields_set:
+        item.frozen_on = data.frozen_on
+    elif data.location != Location.freezer:
+        item.frozen_on = None
+    elif item.location != Location.freezer:
+        item.frozen_on = today()
+    item.location, item.expiry_date = data.location, data.expiry_date
+    shopping.sync_item(db, item)
     db.commit()
     db.refresh(item)
     return item

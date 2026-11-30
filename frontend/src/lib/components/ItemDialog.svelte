@@ -15,6 +15,7 @@
     expiryInfo,
     formatDate,
     formatQty,
+    frozenInfo,
     isoInDays,
     LOW_ALERTS,
     lowThreshold,
@@ -213,6 +214,13 @@
     }
   }
 
+  /** Congelar/descongelar el lote al momento (sin guardar el resto del formulario). */
+  function freeze() {
+    if (!editing) return;
+    inventory.freeze([editing], editing.location !== 'freezer');
+    close();
+  }
+
   function remove() {
     if (!editing) return;
     inventory.remove(editing);
@@ -367,9 +375,21 @@
     {/if}
 
     {#if editing}
-      <button type="button" class="ghost" disabled={inList} onclick={addToShopping}>
-        <Icon name="cart" /> {inList ? 'Ya está en la lista de la compra' : 'Añadir a la lista de la compra'}
-      </button>
+      <div class="actions">
+        <button type="button" class="ghost" onclick={freeze}>
+          {#if editing.location === 'freezer'}<Icon name="fridge" /> Descongelar{:else}<Icon
+              name="snowflake"
+            /> Congelar{/if}
+        </button>
+        <button type="button" class="ghost" disabled={inList} onclick={addToShopping}>
+          <Icon name="cart" /> {inList ? 'Ya en la compra' : 'A la compra'}
+        </button>
+      </div>
+      <small class="hint"
+        >{editing.location === 'freezer'
+          ? `${frozenInfo(editing.frozen_on) ?? 'En el congelador'}. Al descongelar, gástalo en 1–2 días.`
+          : 'Congelar lo pasa al congelador y alarga la caducidad (2–3 meses).'}</small
+      >
     {/if}
 
     <footer>
@@ -415,6 +435,18 @@
   }
   .date {
     margin-top: var(--sp-2);
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+  }
+  .actions button {
+    flex: 1;
+  }
+  .hint {
+    margin-top: calc(-1 * var(--sp-2));
+    color: var(--text-muted);
   }
   .expiry-line {
     display: flex;
