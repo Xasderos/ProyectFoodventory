@@ -38,6 +38,23 @@ def track_adjust(db: Session, item: Item, change: float) -> None:
             db.delete(row)
 
 
+def last_spent_today(db: Session, lots: list[Item]) -> Consumption | None:
+    """Último − de hoy (fila «button») de alguno de esos lotes: un + lo corrige antes de comprar."""
+    stmt = select(Consumption).where(
+        Consumption.item_id.in_([i.id for i in lots]),
+        Consumption.source == ConsumptionSource.button,
+        Consumption.consumed_on == today(),
+        Consumption.quantity > 0,
+    )
+    return db.scalar(stmt.order_by(Consumption.id.desc()).limit(1))
+
+
+def move_rows(db: Session, src: Item, dst: Item) -> None:
+    """Al fusionar lotes, su historial pasa al que queda (el − de hoy se sigue pudiendo corregir)."""
+    for row in db.scalars(select(Consumption).where(Consumption.item_id == src.id)):
+        row.item_id = dst.id
+
+
 def log_waste(db: Session, item: Item, qty: float) -> None:
     db.add(
         Consumption(item_id=item.id, name=item.name, quantity=qty, unit=item.unit, source="waste")

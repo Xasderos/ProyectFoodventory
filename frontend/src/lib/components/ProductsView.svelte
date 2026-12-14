@@ -13,7 +13,6 @@
   import { shopping } from '../shopping.svelte';
   import {
     formatQty,
-    isoInDays,
     KINDS,
     kindOf,
     LOCATIONS,
@@ -23,7 +22,6 @@
     shelfLifeLabel,
     unitLabel,
   } from '../labels';
-  import { toast } from '../toast.svelte';
   import type { Kind, Product } from '../types';
   import NavBar from './NavBar.svelte';
   import ProductDialog from './ProductDialog.svelte';
@@ -61,29 +59,6 @@
   const loc = (p: Product) => LOCATIONS.find((l) => l.value === p.location);
   const alertLabel = (p: Product) =>
     p.low_alert === 0 ? '' : (LOW_ALERTS.find((a) => a.value === p.low_alert)?.label ?? '');
-
-  /** Alta directa en el inventario con los datos del catálogo, con Deshacer. */
-  async function addToInventory(p: Product) {
-    const isLot = inventory.lotsOf(p).length > 0;
-    try {
-      const item = await inventory.create({
-        name: p.name,
-        quantity: p.quantity,
-        unit: p.unit,
-        location: p.location,
-        category: p.category,
-        low_alert: p.low_alert,
-        expiry_date: p.expiry_days === null ? null : isoInDays(p.expiry_days),
-        notes: null,
-      });
-      toast.show(`«${p.name}» añadido al inventario${isLot ? ' (lote nuevo)' : ''}`, {
-        label: 'Deshacer',
-        run: () => inventory.remove(item),
-      });
-    } catch (err) {
-      toast.show(`No se pudo añadir: ${(err as Error).message}`);
-    }
-  }
 </script>
 
 <header class="top">
@@ -172,12 +147,12 @@
             class="round"
             aria-label="Añadir {p.name} al inventario"
             title="Añadir al inventario"
-            onclick={() => addToInventory(p)}>+</button
+            onclick={() => inventory.addFromCatalog(p)}>+</button
           >
         </li>
       {/each}
     </ul>
-    <p class="hint">Se actualiza solo con lo último que añadas o edites en el inventario.</p>
+    <p class="hint">Se actualiza con lo que añadas al inventario y al editar si marcas «Actualizar también el producto».</p>
   {/if}
   {#if catalog.loaded && catalog.products.length}
     <section class="defaults" aria-label="Catálogo predeterminado">

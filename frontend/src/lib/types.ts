@@ -46,6 +46,21 @@ export interface Item extends ItemInput {
   updated_at: string;
 }
 
+/** Abrir/cerrar: lotes cambiados (abrir 1 ud de varias la separa; cerrar la junta) y borrados. */
+export interface OpenOut {
+  items: Item[];
+  removed: number[];
+}
+
+/** «+» como compra: lote que la recibe y, si corrigió un − de hoy, el lote corregido. */
+export interface ItemAddOut {
+  item: Item | null;
+  added: number;
+  created: boolean; // lote nuevo (deshacer = borrarlo)
+  fixed: Item | null;
+  corrected: number;
+}
+
 /** Entrada de la lista de la compra. Con item_id está vinculada al inventario. */
 export interface ShoppingEntry {
   id: number;

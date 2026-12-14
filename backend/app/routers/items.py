@@ -13,11 +13,14 @@ from app.models import Item, Location
 from app.schemas import (
     ExpiredResolve,
     ExpiredRestore,
+    ItemAdd,
+    ItemAddOut,
     ItemCreate,
     ItemMove,
     ItemOpen,
     ItemRead,
     ItemUpdate,
+    OpenOut,
     QuantityAdjust,
 )
 from app.services import catalog, consumption, shopping
@@ -79,7 +82,7 @@ def get_item(item_id: int, db: DB):
 @router.patch("/{item_id}", response_model=ItemRead)
 def update_item(item_id: int, data: ItemUpdate, db: DB):
     item = _get_or_404(db, item_id)
-    changes = data.model_dump(exclude_unset=True)
+    changes = data.model_dump(exclude_unset=True, exclude={"update_catalog"})
     # Fijar la cantidad a mano = nuevo "stock completo" (referencia de los avisos en %).
     if "quantity" in changes and changes["quantity"] != item.quantity:
         item.full_quantity = changes["quantity"]
@@ -88,7 +91,8 @@ def update_item(item_id: int, data: ItemUpdate, db: DB):
     for k, v in changes.items():
         setattr(item, k, v)
     shopping.sync_item(db, item)
-    catalog.remember(db, item)
+    if data.update_catalog:
+        catalog.remember(db, item)
     db.commit()
     db.refresh(item)
     return item
@@ -135,14 +139,30 @@ def restore_expired(item_id: int, data: ExpiredRestore, db: DB):
     return item
 
 
-@router.post("/{item_id}/open", response_model=ItemRead)
+@router.post("/{item_id}/open", response_model=OpenOut)
 def open_item(item_id: int, data: ItemOpen, db: DB):
-    """Botón «Abrir» (fecha) o cerrarlo (null). No toca existencias ni catálogo."""
+    """«Abrir» (fecha; en lotes de varias ud solo una), cambiar la fecha o cerrar (null). Sin
+    catálogo."""
     item = _get_or_404(db, item_id)
-    item.opened_on = data.opened_on
+    items, removed = shopping.open_lot(db, item, data.opened_on)
     db.commit()
-    db.refresh(item)
-    return item
+    for i in items:
+        db.refresh(i)
+    return OpenOut(items=items, removed=removed)
+
+
+@router.post("/{item_id}/add", response_model=ItemAddOut)
+def add_item(item_id: int, data: ItemAdd, db: DB):
+    """«+» como compra de hoy (ver shopping.add_purchase). Sin catálogo."""
+    item = _get_or_404(db, item_id)
+    lot, added, created, fixed, corrected = shopping.add_purchase(
+        db, item, data.quantity, data.correct
+    )
+    db.commit()
+    for i in (lot, fixed):
+        if i is not None:
+            db.refresh(i)
+    return ItemAddOut(item=lot, added=added, created=created, fixed=fixed, corrected=corrected)
 
 
 @router.post("/{item_id}/move", response_model=ItemRead)

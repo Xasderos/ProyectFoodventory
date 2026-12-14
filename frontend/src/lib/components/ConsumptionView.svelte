@@ -6,12 +6,17 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import { onMount } from 'svelte';
+  import { catalog } from '../catalog.svelte';
   import { consumption, formatAmount, PERIODS, weekLabel } from '../consumption.svelte';
+  import { inventory } from '../inventory.svelte';
+  import { shopping } from '../shopping.svelte';
   import NavBar from './NavBar.svelte';
 
   onMount(() => consumption.load());
 
   const max = (xs: number[]) => Math.max(...xs, 0) || 1;
+  // Se puede añadir al inventario si hay lotes en casa o está en el catálogo.
+  const known = (name: string) => inventory.lotsOf({ name }).length > 0 || !!catalog.find(name);
 </script>
 
 <header class="top">
@@ -59,6 +64,7 @@
     <ul class="list">
       {#each consumption.byProduct as p (p.key)}
         {@const top = max(p.perWeek)}
+        {@const listed = shopping.has(p.name)}
         <li class="row">
           <div class="body">
             <span class="name">{p.name}</span>
@@ -79,6 +85,20 @@
                 ></i>{/each}
             </span>
           {/if}
+          <button
+            class="round cart"
+            class:listed
+            aria-label={listed ? `${p.name} ya está en la compra` : `Añadir ${p.name} a la compra`}
+            title={listed ? 'Ya está en la lista de la compra' : 'Añadir a la lista de la compra'}
+            onclick={() => shopping.addProduct(p.name)}><Icon name="cart" /></button
+          >
+          <button
+            class="round"
+            aria-label="Añadir {p.name} al inventario (comprado hoy)"
+            title="Añadir al inventario (comprado hoy)"
+            disabled={!known(p.name)}
+            onclick={() => inventory.addByName(p.name)}><Icon name="plus" /></button
+          >
         </li>
       {/each}
     </ul>
@@ -157,13 +177,18 @@
     align-items: center;
     font-variant-numeric: tabular-nums;
   }
+  .cart.listed {
+    color: var(--on-accent);
+    background: var(--accent);
+    border-color: var(--accent);
+  }
   /* Mini-barras: una por semana (la actual a la derecha), una sola serie → color de acento. */
   .spark {
     flex: none;
     display: flex;
     align-items: flex-end;
     gap: 2px;
-    width: clamp(64px, 28vw, 160px);
+    width: clamp(48px, 20vw, 160px);
     height: 32px;
   }
   .spark i {

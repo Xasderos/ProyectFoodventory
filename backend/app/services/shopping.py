@@ -15,6 +15,10 @@
   antiguos (prune_empty_lots, desde sync_item). Los marcados como caducados no se borran solos.
 - Caducados: expire_lots() da por agotado (cantidad 0) todo lote con existencias cuya fecha ya pasó
   y guarda lo que tenía en expired_qty (aviso «Caducado» hasta que se resuelve o se repone).
+- Abrir (open_lot): en un lote de varias unidades (ud) se abre UNA: se separa en un lote propio
+  (mismas fechas/ubicación). Cerrar (close_lot) la vuelve a juntar con su lote gemelo.
+- add_purchase(): el + de la tarjeta es una compra (lote de hoy, caducidad de la vida útil), salvo
+  que corrija un − de hoy.
 - Las funciones no hacen commit: lo hace el router (una transacción por petición).
 """
 
@@ -25,7 +29,7 @@ from sqlalchemy.orm import Session
 
 from app.config import today
 from app.models import Item, Product, ShoppingItem, Unit
-from app.services import catalog
+from app.services import catalog, consumption
 
 # Cantidad mínima sugerida por unidad (coincide con el paso +/- del frontend, labels.ts STEP).
 MAX_EMPTY_LOTS = 3
@@ -255,3 +259,103 @@ def find_item_by_name(db: Session, name: str) -> Item | None:
     el lote más reciente."""
     lots = lots_of(db, name)
     return lots[-1] if lots else None
+
+
+def _twin_fields(i: Item) -> tuple:
+    return (catalog.key_of(i.name), i.unit, i.location, i.added_on, i.expiry_date, i.frozen_on)
+
+
+def open_lot(db: Session, item: Item, opened_on) -> tuple[list[Item], list[int]]:
+    """Abrir (fecha) o cambiar la fecha de apertura. Lote cerrado de >1 ud → se abre solo una
+    (lote nuevo de 1 ud); el resto sigue cerrado. Devuelve (lotes cambiados, ids borrados)."""
+    if opened_on is None:
+        return close_lot(db, item)
+    if item.opened_on is None and item.unit == Unit.unit and item.quantity > 1:
+        piece = Item(
+            name=item.name,
+            quantity=1,
+            full_quantity=1,
+            unit=item.unit,
+            location=item.location,
+            category=item.category,
+            low_alert=item.low_alert,
+            expiry_date=item.expiry_date,
+            notes=item.notes,
+            added_on=item.added_on,
+            frozen_on=item.frozen_on,
+            opened_on=opened_on,
+        )
+        item.quantity = round(item.quantity - 1, 3)  # full_quantity igual: el aviso no cambia
+        db.add(piece)
+        sync_item(db, piece)
+        return [piece, item], []
+    item.opened_on = opened_on
+    return [item], []
+
+
+def close_lot(db: Session, item: Item) -> tuple[list[Item], list[int]]:
+    """Cerrar: si hay un lote gemelo cerrado (misma compra, caducidad, ubicación; en ud) se vuelve a
+    juntar con él (deshace la separación de open_lot); si no, solo se quita la fecha."""
+    item.opened_on = None
+    twin = None
+    if item.unit == Unit.unit:
+        twin = next(
+            (
+                lot
+                for lot in reversed(lots_of(db, item.name))
+                if lot.id != item.id
+                and lot.opened_on is None
+                and lot.expired_qty is None
+                and _twin_fields(lot) == _twin_fields(item)
+            ),
+            None,
+        )
+    if twin is None:
+        sync_item(db, item)
+        return [item], []
+    twin.quantity = round(twin.quantity + item.quantity, 3)
+    consumption.move_rows(db, item, twin)
+    removed = item.id
+    delete_item(db, item)
+    sync_item(db, twin)
+    return [twin], [removed]
+
+
+def add_purchase(
+    db: Session, item: Item, qty: float | None, correct: bool = True
+) -> tuple[Item | None, float, bool, Item | None, float]:
+    """«+» como compra. Primero corrige un − de hoy (correct): se devuelve a su lote y cuenta
+    como no gastado. El resto entra como compra de hoy: al lote ya comprado hoy (con existencias,
+    cerrado) o vía restock(item) (lote nuevo / repone el agotado, caducidad = hoy + vida útil).
+    Devuelve (lote_compra, añadido, creado, lote_corregido, corregido)."""
+    lots = lots_of(db, item.name)
+    if qty is None:
+        product = catalog.find(db, item.name)
+        qty = (product.quantity if product else None) or lots[-1].full_quantity or 1
+    fixed, corrected = None, 0.0
+    if correct and (row := consumption.last_spent_today(db, lots)):
+        fixed = db.get(Item, row.item_id)
+        corrected = round(min(qty, row.quantity), 3)
+        fixed.quantity = round(fixed.quantity + corrected, 3)
+        consumption.track_adjust(db, fixed, corrected)
+        sync_item(db, fixed)
+        qty = round(qty - corrected, 3)
+    if qty <= 0:
+        return None, 0.0, False, fixed, corrected
+    same_day = next(
+        (
+            lot
+            for lot in reversed(lots)
+            if lot.added_on == today()
+            and lot.quantity > 0
+            and lot.opened_on is None
+            and lot.location == item.location
+        ),
+        None,
+    )
+    if same_day is not None:
+        same_day.quantity = round(same_day.quantity + qty, 3)
+        sync_item(db, same_day)
+        return same_day, qty, False, fixed, corrected
+    lot, created = restock(db, item, qty)
+    return lot, qty, created, fixed, corrected

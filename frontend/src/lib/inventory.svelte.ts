@@ -19,7 +19,16 @@ import {
 } from './labels';
 import { shopping } from './shopping.svelte';
 import { toast } from './toast.svelte';
-import type { Item, ItemCreateInput, ItemInput, Location, ShoppingEntry } from './types';
+import type {
+  Item,
+  ItemAddOut,
+  ItemCreateInput,
+  ItemInput,
+  Location,
+  OpenOut,
+  Product,
+  ShoppingEntry,
+} from './types';
 
 class Inventory {
   items = $state<Item[]>([]);
@@ -125,11 +134,12 @@ class Inventory {
     return item;
   }
 
-  async update(id: number, data: Partial<ItemInput>) {
-    const item = await api.updateItem(id, data);
+  /** updateCatalog false = el cambio queda solo en este lote (el catálogo no se toca). */
+  async update(id: number, data: Partial<ItemInput>, updateCatalog = true) {
+    const item = await api.updateItem(id, { ...data, update_catalog: updateCatalog });
     this.replace(item);
     shopping.load();
-    catalog.load();
+    if (updateCatalog) catalog.load();
     return item;
   }
 
@@ -146,21 +156,11 @@ class Inventory {
     }
   }
 
-  /** Lote al que va un + en un producto agrupado: deshace el último − (rellena el lote que se está
-   * gastando o, si está lleno, el anterior ya gastado); si nada se ha gastado, el más reciente. */
-  refillTarget(lots: Item[]): Item {
-    const order = consumeOrder(lots);
-    const i = order.findIndex((l) => l.quantity > 0);
-    if (i >= 0 && order[i].quantity < order[i].full_quantity) return order[i];
-    if (i !== 0) return order[(i < 0 ? order.length : i) - 1];
-    return lots.reduce((a, b) => (b.id > a.id ? b : a));
-  }
-
   /** +/− sobre varios lotes del mismo producto. − gasta primero lo que caduca antes (FEFO) y, si no
-   * basta, sigue con el siguiente lote; + va a refillTarget(). Si el − toca varios lotes, ofrece
-   * «Deshacer» (devuelve a cada lote lo que se le quitó). */
+   * basta, sigue con el siguiente lote; + es una compra (addPurchase sobre el lote más reciente).
+   * Si el − toca varios lotes, ofrece «Deshacer» (devuelve a cada lote lo que se le quitó). */
   async consume(lots: Item[], delta: number) {
-    if (delta > 0) return this.adjust(this.refillTarget(lots), delta);
+    if (delta > 0) return this.addPurchase(newest(lots), delta);
     const taken = await this.spend(lots, -delta);
     if (taken.length < 2) return;
     const total = +taken.reduce((s, [, t]) => s + t, 0).toFixed(3);
@@ -184,30 +184,114 @@ class Inventory {
     return taken;
   }
 
-  /** Botón «Abrir»: marca como abierto hoy el lote que se gastaría primero (con Deshacer). */
+  /** Botón «Abrir»: abre hoy el lote que se gastaría primero; si tiene varias unidades, solo una
+   * (el servidor la separa en un lote propio). Deshacer = cerrarla (vuelve a su lote). */
   async open(lots: Item[]) {
     const lot = consumeOrder(lots.filter((l) => l.quantity > 0))[0];
     if (!lot) return;
-    if (await this.setOpened(lot, isoInDays(0)))
-      toast.show(`«${lot.name}» abierto`, {
+    const out = await this.setOpened(lot, isoInDays(0));
+    const piece = out?.items[0];
+    if (piece)
+      toast.show(`«${lot.name}» abierto${piece.id !== lot.id ? ' (1 ud)' : ''}`, {
         label: 'Deshacer',
-        run: () => this.setOpened(lot, null),
+        run: () => this.setOpened(piece, null),
       });
   }
 
-  /** Abierto desde `date` (null = cerrado). Optimista; devuelve si se guardó. */
-  async setOpened(lot: Item, date: string | null): Promise<boolean> {
+  /** «Cerrar» un lote abierto (vuelve a juntarse con su lote si se separó al abrir), con Deshacer
+   * (lo vuelve a abrir con su fecha). Devuelve si el lote ha dejado de existir (fusionado). */
+  async close(lot: Item): Promise<boolean> {
+    const date = lot.opened_on;
+    const out = await this.setOpened(lot, null);
+    if (!out) return false;
+    const target = out.items[0];
+    toast.show(`«${lot.name}» cerrado`, {
+      label: 'Deshacer',
+      run: () => this.setOpened(target, date),
+    });
+    return out.removed.includes(lot.id);
+  }
+
+  /** Abierto desde `date` (null = cerrado). Abrir un lote cerrado de varias ud separa una; cerrar
+   * puede fusionarla de nuevo: se aplican los lotes que devuelve el servidor. */
+  async setOpened(lot: Item, date: string | null): Promise<OpenOut | null> {
     const cur = this.items.find((i) => i.id === lot.id);
-    if (!cur) return false;
-    const prev = cur.opened_on;
-    cur.opened_on = date;
+    if (!cur) return null;
     try {
-      this.replace(await api.openItem(lot.id, date));
-      return true;
+      const out = await api.openItem(lot.id, date);
+      out.removed.forEach((id) => this.drop(id));
+      out.items.forEach((i) => this.replace(i));
+      if (out.removed.length || out.items.length > 1) shopping.load();
+      return out;
     } catch (e) {
-      cur.opened_on = prev;
       toast.show(`No se pudo actualizar: ${(e as Error).message}`);
-      return false;
+      return null;
+    }
+  }
+
+  /** «+» como compra de hoy: corrige antes un − de hoy (salvo correct=false); lo demás va al lote
+   * comprado hoy o a uno nuevo (caducidad = hoy + vida útil). Sin cantidad = la habitual. Deshacer
+   * si ha entrado algo como compra. */
+  async addPurchase(lot: Item, quantity?: number, correct = true) {
+    let out: ItemAddOut;
+    try {
+      out = await api.addToItem(lot.id, quantity, correct);
+    } catch (e) {
+      toast.show(`No se pudo añadir: ${(e as Error).message}`);
+      return;
+    }
+    const { item, added, created, fixed, corrected } = out;
+    if (fixed) this.replace(fixed);
+    if (item) this.replace(item);
+    this.checkPruned(lot.name);
+    shopping.load();
+    if (!item || !added) return;
+    toast.show(
+      `${item.name}: +${formatQty(added)} ${unitLabel(item.unit)} ${created ? '(lote nuevo de hoy)' : 'al lote de hoy'}`,
+      {
+        label: 'Deshacer',
+        run: async () => {
+          if (created) {
+            await api.deleteItem(item.id);
+            this.drop(item.id);
+          } else this.replace(await api.adjustItem(item.id, -added, false));
+          if (fixed && corrected) this.replace(await api.adjustItem(fixed.id, -corrected));
+          shopping.load();
+        },
+      },
+    );
+  }
+
+  /** Comprado (desde Consumo): lote nuevo con la cantidad habitual. Con lotes en casa, como el +
+   * (sin corregir el − de hoy); si no, alta con los datos del catálogo. */
+  async addByName(name: string) {
+    const lots = this.lotsOf({ name });
+    if (lots.length) return this.addPurchase(newest(lots), undefined, false);
+    const p = catalog.find(name);
+    if (p) return this.addFromCatalog(p);
+    toast.show(`«${name}» ya no está en el inventario ni en el catálogo`);
+  }
+
+  /** Alta directa en el inventario con los datos del catálogo, con Deshacer. */
+  async addFromCatalog(p: Product) {
+    const isLot = this.lotsOf(p).length > 0;
+    try {
+      const item = await this.create({
+        name: p.name,
+        quantity: p.quantity,
+        unit: p.unit,
+        location: p.location,
+        category: p.category,
+        low_alert: p.low_alert,
+        expiry_date: p.expiry_days === null ? null : isoInDays(p.expiry_days),
+        notes: null,
+      });
+      toast.show(`«${p.name}» añadido al inventario${isLot ? ' (lote nuevo)' : ''}`, {
+        label: 'Deshacer',
+        run: () => this.remove(item),
+      });
+    } catch (err) {
+      toast.show(`No se pudo añadir: ${(err as Error).message}`);
     }
   }
 
@@ -306,6 +390,9 @@ class Inventory {
 }
 
 export const inventory = new Inventory();
+
+/** Lote más reciente (el último comprado). */
+export const newest = (lots: Item[]) => lots.reduce((a, b) => (b.id > a.id ? b : a));
 
 /** Lote a congelar (el que se gastará el último) o a descongelar (el que se gastará primero). */
 export function freezeTarget(lots: Item[], frozen: boolean): Item | undefined {

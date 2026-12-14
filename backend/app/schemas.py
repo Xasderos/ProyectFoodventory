@@ -52,6 +52,8 @@ class ItemUpdate(_Normalize):
     expiry_date: date | None = None
     low_alert: LowAlert | None = None
     notes: str | None = None
+    # False = solo este lote (el catálogo conserva la versión anterior del producto).
+    update_catalog: bool = True
 
     @model_validator(mode="after")
     def _required_not_null(self):
@@ -114,6 +116,30 @@ class ItemRead(ItemBase):
 
 
 # ---- Lista de la compra ----
+
+
+class OpenOut(BaseModel):
+    """Lotes cambiados (abrir una unidad de un lote de varias la separa en un lote propio; cerrarla
+    la vuelve a juntar con su lote) y los borrados por esa fusión."""
+
+    items: list[ItemRead]
+    removed: list[int] = []
+
+
+class ItemAdd(BaseModel):
+    """«+» de la tarjeta / añadir desde Consumo: como una compra. quantity omitida = cantidad
+    habitual (catálogo o 100 % del lote). correct: un − de hoy se corrige primero."""
+
+    quantity: float | None = Field(default=None, gt=0)
+    correct: bool = True
+
+
+class ItemAddOut(BaseModel):
+    item: ItemRead | None  # lote que recibe la compra (None si todo fue corrección)
+    added: float  # añadido como compra
+    created: bool  # lote nuevo (deshacer = borrarlo)
+    fixed: ItemRead | None = None  # lote al que se devolvió un − de hoy
+    corrected: float = 0
 
 
 class ShoppingCreate(_Normalize):

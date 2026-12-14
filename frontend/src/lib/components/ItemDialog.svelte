@@ -40,6 +40,8 @@
   let saving = $state(false);
   let confirmDelete = $state(false);
   let more = $state(false); // campos secundarios plegados
+  // Al editar: false = el cambio queda solo en este lote; true = también el producto del catálogo.
+  let updateCatalog = $state(false);
   // Caducidad: atajo elegido (días) para resaltarlo; null = ninguno / fecha manual.
   let preset = $state<number | null>(null);
   let manualDate = $state(false); // input de fecha visible (fecha exacta)
@@ -142,6 +144,7 @@
       form = blank(defaultLocation);
     }
     confirmDelete = false;
+    updateCatalog = false;
     fromCatalog = null;
     beforeCatalog = null;
     dismissedKey = null;
@@ -175,12 +178,20 @@
       expiry_date: form.expiry_date || null,
     };
     try {
-      if (editing) await inventory.update(editing.id, data);
+      if (editing) await inventory.update(editing.id, data, updateCatalog || !product);
       else {
         await inventory.create(data);
         ui.rememberLocation(data.location);
       }
-      toast.show(editing ? 'Cambios guardados' : `«${data.name.trim()}» añadido`, null, 2500);
+      toast.show(
+        editing
+          ? updateCatalog
+            ? 'Cambios guardados (también en el catálogo)'
+            : 'Cambios guardados'
+          : `«${data.name.trim()}» añadido`,
+        null,
+        2500,
+      );
       close();
     } catch (err) {
       toast.show(`No se pudo guardar: ${(err as Error).message}`);
@@ -198,6 +209,17 @@
   const threshold = $derived(lowThreshold(form.low_alert, full));
 
   const inList = $derived(editing ? shopping.has(editing.name) : false);
+
+  // Producto del catálogo del lote editado (sin él, guardar lo crea como siempre).
+  const product = $derived(editing ? catalog.find(editing.name) : undefined);
+  // Algún cambio que afecta al «modelo» del producto: se ofrece actualizarlo en el catálogo.
+  const catalogDirty = $derived(
+    !!editing &&
+      !!product &&
+      (['name', 'quantity', 'unit', 'location', 'category', 'low_alert', 'expiry_date'] as const).some(
+        (k) => String(form[k] ?? '').trim() !== String(editing![k] ?? '').trim(),
+      ),
+  );
 
   // Lote abierto (estado en vivo: «Marcar como cerrado» lo cambia sin cerrar el diálogo).
   const openedNow = $derived.by(() => {
@@ -220,6 +242,12 @@
     if (!editing) return;
     inventory.freeze([editing], editing.location !== 'freezer');
     close();
+  }
+
+  /** Cerrar el lote abierto: si se había separado al abrirlo vuelve a su lote (este deja de
+   * existir y el diálogo se cierra). */
+  async function closeLot() {
+    if (openedNow && (await inventory.close(openedNow.lot))) close();
   }
 
   function remove() {
@@ -250,14 +278,21 @@
       />
     </label>
     {#if openedNow}
-      <p class="catalog-line opened">
+      <div class="catalog-line opened">
         <span class="badge open-{openedNow.info.state}"><Icon name="opened" /> {openedNow.info.text}</span>
-        <button
-          type="button"
-          class="link muted"
-          onclick={() => inventory.setOpened(openedNow.lot, null)}>Marcar como cerrado</button
-        >
-      </p>
+        <label class="opened-date">
+          Desde
+          <input
+            type="date"
+            aria-label="Abierto desde"
+            max={isoInDays(0)}
+            value={openedNow.lot.opened_on}
+            onchange={(e) =>
+              e.currentTarget.value && inventory.setOpened(openedNow.lot, e.currentTarget.value)}
+          />
+        </label>
+        <button type="button" class="link muted" onclick={closeLot}>Cerrar</button>
+      </div>
     {/if}
     {#if fromCatalog}
       <p class="catalog-line">
@@ -396,6 +431,22 @@
       >{/if}
     {/if}
 
+    {#if catalogDirty}
+      <button
+        type="button"
+        class="chip catalog-toggle"
+        class:active={updateCatalog}
+        aria-pressed={updateCatalog}
+        onclick={() => (updateCatalog = !updateCatalog)}
+        ><Icon name={updateCatalog ? 'check' : 'book'} /> Actualizar también el producto del catálogo</button
+      >
+      <small class="hint"
+        >{updateCatalog
+          ? 'Los próximos lotes y compras usarán estos datos.'
+          : 'Solo cambia este lote del inventario.'}</small
+      >
+    {/if}
+
     <footer>
       {#if editing}
         {#if confirmDelete}
@@ -451,6 +502,20 @@
   .hint {
     margin-top: calc(-1 * var(--sp-2));
     color: var(--text-muted);
+  }
+  .opened-date {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+  .opened-date input {
+    width: auto;
+  }
+  .catalog-toggle {
+    align-self: flex-start;
+    min-height: 40px;
   }
   .expiry-line {
     display: flex;

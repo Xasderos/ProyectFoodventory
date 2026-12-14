@@ -119,7 +119,9 @@
   );
 
   function change(delta: number) {
+    // + de producto = compra de hoy (lote nuevo); en un lote desplegado, ajuste de ese lote.
     if (group) inventory.consume(group, delta);
+    else if (delta > 0 && !nested) inventory.addPurchase(item, delta);
     else inventory.adjust(item, delta);
   }
 

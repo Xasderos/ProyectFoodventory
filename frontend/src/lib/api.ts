@@ -1,5 +1,7 @@
 // Cliente HTTP mínimo. Único punto que conoce las URLs del backend.
 import type {
+  ItemAddOut,
+  OpenOut,
   AuthStatus,
   ConsumeOut,
   Consumption,
@@ -60,13 +62,17 @@ export const api = {
   // Inventario
   listItems: () => request<Item[]>('/items'),
   createItem: (data: ItemCreateInput) => request<Item>('/items', json('POST', data)),
-  updateItem: (id: number, data: Partial<ItemInput>) =>
+  /** update_catalog false = solo este lote (el catálogo no cambia). */
+  updateItem: (id: number, data: Partial<ItemInput> & { update_catalog?: boolean }) =>
     request<Item>(`/items/${id}`, json('PATCH', data)),
   // track: el − cuenta como consumo (y un + el mismo día lo descuenta); false al deshacer compras
   adjustItem: (id: number, delta: number, track = true) =>
     request<Item>(`/items/${id}/adjust`, json('POST', { delta, track })),
   openItem: (id: number, opened_on: string | null) =>
-    request<Item>(`/items/${id}/open`, json('POST', { opened_on })),
+    request<OpenOut>(`/items/${id}/open`, json('POST', { opened_on })),
+  /** + como compra de hoy (corrige antes un − de hoy si correct). quantity omitida = la habitual. */
+  addToItem: (id: number, quantity?: number, correct = true) =>
+    request<ItemAddOut>(`/items/${id}/add`, json('POST', { quantity, correct })),
   /** frozen_on omitido = lo decide el servidor (hoy al congelar, null al sacarlo). */
   moveItem: (
     id: number,
