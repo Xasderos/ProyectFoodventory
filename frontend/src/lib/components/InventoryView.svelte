@@ -10,6 +10,7 @@
     consumeOrder,
     daysUntil,
     formatQty,
+    isoInDays,
     isLow,
     KINDS,
     kindOf,
@@ -113,7 +114,17 @@
   }
 
   const name = (g: Group) => g.head.name;
-  const exp = (g: Group) => consumeOrder(g.lots)[0].expiry_date ?? '9999';
+  /** Clave del orden «caduca antes»: lote con existencias que se gasta primero. Abierto ⇒ cuenta
+   * como si caducara hoy (sube sobre lo que caduca más tarde). Gastado (sin stock ni aviso de
+   * caducado) ⇒ al final. */
+  const exp = (g: Group) => {
+    const lot = consumeOrder(g.lots.filter((l) => l.quantity > 0))[0];
+    if (!lot) return g.lots.some((l) => l.expired_qty !== null) ? '0000' : '~';
+    const date = lot.expiry_date ?? '9999';
+    if (!lot.opened_on) return date;
+    const today = isoInDays(0);
+    return date < today ? date : today;
+  };
   const bought = (g: Group) => g.lots.reduce((m, l) => (l.added_on > m ? l.added_on : m), '');
   const stockRatio = (g: Group) => {
     const full = Math.max(...g.lots.map((l) => l.full_quantity));
