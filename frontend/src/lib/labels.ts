@@ -223,6 +223,34 @@ export function openedInfo(iso: string | null): { state: OpenState; text: string
   };
 }
 
+/** Prioridad progresiva de lo abierto: hasta OPEN_FROM días no cambia nada; desde ahí cuenta como si
+ * caducara en OPEN_DAYS − días abierto (2 d → 4, 3 → 3, 4 → 2, 5 → 1, ≥6 → hoy; nunca «caducado»).
+ * Si la fecha real es anterior, manda la real. Criterio único de orden, avisos 🔔 y «Aprovecha». */
+export const OPEN_FROM = 2;
+export const OPEN_DAYS = 6;
+
+export function effectiveExpiry(lot: Pick<Item, 'expiry_date' | 'opened_on'>): {
+  date: string | null;
+  byOpen: boolean;
+} {
+  const real = lot.expiry_date;
+  const n = daysUntil(lot.opened_on ?? null);
+  const days = n === null ? 0 : Math.max(0, -n);
+  if (n === null || days < OPEN_FROM) return { date: real, byOpen: false };
+  const open = isoInDays(Math.max(0, OPEN_DAYS - days));
+  return real && real <= open ? { date: real, byOpen: false } : { date: open, byOpen: true };
+}
+
+/** Urgencia de un lote (color de caducidad) con el texto de lo que la provoca. */
+export function lotUrgency(lot: Pick<Item, 'expiry_date' | 'opened_on'>): {
+  state: ExpiryState;
+  text: string;
+} {
+  const e = effectiveExpiry(lot);
+  const info = expiryInfo(e.date);
+  return e.byOpen ? { state: info.state, text: openedInfo(lot.opened_on ?? null)!.text } : info;
+}
+
 /** Lote abierto (con existencias) de un producto: el que lleva más tiempo abierto. */
 export const openLot = <T extends Pick<Item, 'quantity' | 'opened_on'>>(lots: T[]): T | undefined =>
   lots

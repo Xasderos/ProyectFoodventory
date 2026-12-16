@@ -8,7 +8,7 @@
 import { api } from './api';
 import { catalog } from './catalog.svelte';
 import { inventory } from './inventory.svelte';
-import { consumeOrder, expiryInfo, openedInfo, plural, productKey } from './labels';
+import { consumeOrder, lotUrgency, plural, productKey } from './labels';
 import { convert, matchExact } from './parse';
 import { shopping } from './shopping.svelte';
 import { toast } from './toast.svelte';
@@ -76,9 +76,7 @@ function lotsFor(name: string): Item[] {
 
 function urgency(lots: Item[]): string | null {
   const live = consumeOrder(lots.filter((l) => l.quantity > 0));
-  const open = live.find((l) => l.opened_on);
-  if (open) return openedInfo(open.opened_on)!.text.toLowerCase();
-  const e = live[0] && expiryInfo(live[0].expiry_date);
+  const e = live[0] && lotUrgency(live[0]);
   return e && ['red', 'orange', 'yellow'].includes(e.state) ? e.text.toLowerCase() : null;
 }
 

@@ -423,6 +423,9 @@
   .stock.low {
     --bar: var(--info);
   }
+  .card.empty {
+    opacity: 0.65;
+  }
   .card.empty .name {
     color: var(--text-muted);
     text-decoration: line-through;

@@ -10,7 +10,7 @@
     consumeOrder,
     daysUntil,
     formatQty,
-    isoInDays,
+    effectiveExpiry,
     isLow,
     KINDS,
     kindOf,
@@ -114,16 +114,15 @@
   }
 
   const name = (g: Group) => g.head.name;
-  /** Clave del orden «caduca antes»: lote con existencias que se gasta primero. Abierto ⇒ cuenta
-   * como si caducara hoy (sube sobre lo que caduca más tarde). Gastado (sin stock ni aviso de
-   * caducado) ⇒ al final. */
+  /** Gastado: sin existencias ni aviso de caducado pendiente. */
+  const spent = (g: Group) => g.lots.every((l) => l.quantity <= 0 && l.expired_qty === null);
+  /** Clave del orden «caduca antes»: caducidad efectiva del lote con existencias que se gasta
+   * primero (abierto ≥2 d sube progresivamente, ver `effectiveExpiry`). Gastado ⇒ al final. */
   const exp = (g: Group) => {
+    if (spent(g)) return '~';
     const lot = consumeOrder(g.lots.filter((l) => l.quantity > 0))[0];
-    if (!lot) return g.lots.some((l) => l.expired_qty !== null) ? '0000' : '~';
-    const date = lot.expiry_date ?? '9999';
-    if (!lot.opened_on) return date;
-    const today = isoInDays(0);
-    return date < today ? date : today;
+    if (!lot) return '0000';
+    return effectiveExpiry(lot).date ?? '9999';
   };
   const bought = (g: Group) => g.lots.reduce((m, l) => (l.added_on > m ? l.added_on : m), '');
   const stockRatio = (g: Group) => {
@@ -142,6 +141,10 @@
   };
 
   const groups = $derived(groupsOf(ui.tab).filter(passes).sort(SORTERS[ui.sort]));
+  // Divisor «Gastados» (solo en «caduca antes», donde van al final): primer gastado tras alguno con stock.
+  const firstSpent = $derived(
+    ui.sort === 'expiry' ? groups.findIndex((g, i) => i > 0 && spent(g) && !spent(groups[i - 1])) : -1,
+  );
 
   const tabs = $derived<{ value: Tab; label: string; icon: IconName }[]>([
     { value: 'all', label: 'Todo', icon: 'home' },
@@ -378,7 +381,8 @@
     </div>
   {:else}
     <ul class="list">
-      {#each groups as g (g.key)}
+      {#each groups as g, i (g.key)}
+        {#if i === firstSpent}<li class="divider" aria-hidden="true">Gastados</li>{/if}
         {#if g.lots.length === 1}
           <ItemCard
             item={g.head}
@@ -437,6 +441,19 @@
 <IngestDialog bind:this={ingestDialog} />
 
 <style>
+  .divider {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    margin-top: var(--sp-2);
+    color: var(--text-muted);
+    font-size: 0.85rem;
+  }
+  .divider::after {
+    content: '';
+    flex: 1;
+    border-top: 1px solid var(--border);
+  }
   .expired {
     margin-bottom: var(--sp-3);
   }

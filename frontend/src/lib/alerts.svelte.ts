@@ -1,7 +1,8 @@
 // Resumen de avisos del inventario (campana de la navegación), uno por producto con su aviso más
 // urgente. Prioridad: caducado > caduca ≤1 día > ≤3 días > agotado > ≤7 días > queda poco.
+// Lo abierto cuenta con su caducidad efectiva (`effectiveExpiry`).
 import { inventory } from './inventory.svelte';
-import { consumeOrder, expiryInfo, isLow, kindOf, shortDate } from './labels';
+import { consumeOrder, isLow, kindOf, lotUrgency, shortDate } from './labels';
 import { shopping } from './shopping.svelte';
 import type { Item, Kind } from './types';
 
@@ -33,7 +34,7 @@ class Alerts {
           text: `Caducado el ${shortDate(flagged.expiry_date!)}`,
         });
       const next = consumeOrder(lots.filter((l) => l.quantity > 0))[0];
-      const e = next && expiryInfo(next.expiry_date);
+      const e = next && lotUrgency(next); // abierto ≥2 d sube progresivamente
       if (e && ['expired', 'red', 'orange', 'yellow'].includes(e.state))
         found.push({ level: e.state as AlertLevel, text: e.text });
       if (isLow(lots)) {
