@@ -15,9 +15,12 @@ from app.schemas import (
     ShoppingCreate,
     ShoppingRead,
     ShoppingUpdate,
+    SuggestionDismiss,
+    SuggestionRead,
 )
 from app.services import catalog
 from app.services import shopping as svc
+from app.services import suggestions as sugg
 
 router = APIRouter(prefix="/api/shopping", tags=["shopping"])
 DB = Annotated[Session, Depends(get_db)]
@@ -33,6 +36,30 @@ def _get_or_404(db: Session, entry_id: int) -> ShoppingItem:
 @router.get("", response_model=list[ShoppingRead])
 def list_entries(db: DB):
     return db.scalars(select(ShoppingItem).order_by(ShoppingItem.created_at, ShoppingItem.id)).all()
+
+
+@router.get("/suggestions", response_model=list[SuggestionRead])
+def list_suggestions(db: DB):
+    """Compras sugeridas (media semanal de consumo); no tocan la lista hasta que se aceptan."""
+    out = sugg.suggestions(db)
+    db.commit()  # limpia descartes vencidos
+    return out
+
+
+@router.post("/suggestions/dismiss", status_code=status.HTTP_204_NO_CONTENT)
+def dismiss_suggestion(data: SuggestionDismiss, db: DB):
+    """«Ahora no»: no se vuelve a sugerir en sugg.DISMISS_DAYS días."""
+    sugg.dismiss(db, data.name)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/suggestions/undismiss", status_code=status.HTTP_204_NO_CONTENT)
+def undismiss_suggestion(data: SuggestionDismiss, db: DB):
+    """Deshacer «Ahora no»."""
+    sugg.undismiss(db, data.name)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("", response_model=ShoppingRead, status_code=status.HTTP_201_CREATED)

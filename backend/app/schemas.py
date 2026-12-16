@@ -264,6 +264,21 @@ class DefaultsRemoved(BaseModel):
 # ---- Historial de consumo ----
 
 
+class SuggestionRead(BaseModel):
+    """Compra sugerida por la media semanal de consumo (no está en la lista)."""
+
+    name: str
+    quantity: float  # lo que falta para una semana, redondeado ↑ (envases del catálogo)
+    unit: Unit
+    weekly: float  # media gastada por semana
+    stock: float  # lo que queda en casa
+    active_weeks: int
+
+
+class SuggestionDismiss(_Normalize):
+    name: str = Field(min_length=1, max_length=120)
+
+
 class ConsumeLot(BaseModel):
     item_id: int
     quantity: float = Field(gt=0)

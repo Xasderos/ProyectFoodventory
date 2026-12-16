@@ -17,6 +17,7 @@ import type {
   RecipeInput,
   ShoppingEntry,
   ShoppingInput,
+  Suggestion,
 } from './types';
 
 export class ApiError extends Error {
@@ -92,6 +93,11 @@ export const api = {
   updateShopping: (id: number, quantity: number) =>
     request<ShoppingEntry>(`/shopping/${id}`, json('PATCH', { quantity })),
   deleteShopping: (id: number) => request<void>(`/shopping/${id}`, { method: 'DELETE' }),
+  listSuggestions: () => request<Suggestion[]>('/shopping/suggestions'),
+  dismissSuggestion: (name: string) =>
+    request<void>('/shopping/suggestions/dismiss', json('POST', { name })),
+  undismissSuggestion: (name: string) =>
+    request<void>('/shopping/suggestions/undismiss', json('POST', { name })),
   purchase: (id: number, quantity?: number | null) =>
     request<PurchaseOut>(`/shopping/${id}/purchase`, json('POST', { quantity })),
   purchaseAll: () =>

@@ -3,6 +3,8 @@
   - Arriba: campo para añadir (autocompleta con el inventario; si coincide, queda vinculado).
   - Deslizar ← = comprado (si está vinculado suma la cantidad al inventario) · → = quitar. Con Deshacer.
   - Los productos con "queda poco" aparecen solos (los añade el backend).
+  - «Sugeridas por tu consumo» (plegable, fv:showSuggest): media semanal de Consumo que no cubre lo que
+    queda; NO entran solas: + la añade con su cantidad, ✕ = «Ahora no» (7 días). Con Deshacer.
   - Escribir (botón lista, o pegar varias líneas en el campo): lista con cantidades → revisión.
   - Dictar: añadir varios productos, gastar («me he comido…») o quitar («ya no necesito…») ·
     ticket (lo comprado entra al inventario y se tacha) ·
@@ -17,7 +19,7 @@
   import { shopping } from '../shopping.svelte';
   import { toast } from '../toast.svelte';
   import { catalog } from '../catalog.svelte';
-  import { KINDS, kindOf, plural } from '../labels';
+  import { formatQty, KINDS, kindOf, plural, unitLabel } from '../labels';
   import type { IconName } from '../icons';
   import type { Kind, ShoppingEntry } from '../types';
   import { ui, type ShopGroup } from '../ui.svelte';
@@ -145,6 +147,46 @@
 </header>
 
 <main>
+  {#if shopping.loaded && shopping.suggestions.length}
+    <section class="suggest" aria-label="Sugeridas por tu consumo">
+      <button class="divider" aria-expanded={ui.showSuggest} onclick={() => ui.toggleSuggest()}>
+        <Icon name="chart" /> Sugeridas por tu consumo ({shopping.suggestions.length})
+        <Icon name="chevron" />
+      </button>
+      {#if ui.showSuggest}
+        <ul>
+          {#each shopping.suggestions as s (s.name)}
+            <li>
+              <div class="info">
+                <strong>{s.name}</strong>
+                <small>
+                  Gastas ~{formatQty(s.weekly)} {unitLabel(s.unit)}/semana ·
+                  {s.stock > 0 ? `quedan ${formatQty(s.stock)} ${unitLabel(s.unit)}` : 'no queda'}
+                </small>
+              </div>
+              <button
+                class="add-sugg"
+                title="Añadir a la lista"
+                onclick={() => shopping.acceptSuggestions([s])}
+                ><Icon name="plus" /> {formatQty(s.quantity)} {unitLabel(s.unit)}</button
+              >
+              <button
+                class="ghost icon-btn"
+                aria-label={`Ahora no: ${s.name}`}
+                title="Ahora no (no se sugiere en 7 días)"
+                onclick={() => shopping.dismissSuggestion(s)}><Icon name="x" /></button
+              >
+            </li>
+          {/each}
+        </ul>
+        {#if shopping.suggestions.length > 1}
+          <button class="ghost all" onclick={() => shopping.acceptSuggestions(shopping.suggestions)}
+            ><Icon name="cart" /> Añadir todas</button
+          >
+        {/if}
+      {/if}
+    </section>
+  {/if}
   {#if !shopping.loaded}
     <p class="state">Cargando…</p>
   {:else if sorted.length === 0}
@@ -243,6 +285,85 @@
   h3 span {
     font-weight: 500;
     opacity: 0.8;
+  }
+  .suggest {
+    margin-bottom: var(--sp-4);
+  }
+  .suggest ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--sp-2);
+  }
+  .suggest li {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    padding: var(--sp-2) var(--sp-3);
+    border: 1px dashed var(--border);
+    border-radius: var(--radius);
+  }
+  .suggest .info {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+  }
+  .suggest .info strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .suggest small {
+    color: var(--text-muted);
+  }
+  .add-sugg {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 40px;
+    padding: 0 var(--sp-3);
+    white-space: nowrap;
+  }
+  .icon-btn {
+    flex: none;
+    width: 40px;
+    min-height: 40px;
+    padding: 0;
+  }
+  .all {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: var(--sp-2) 0 0 auto;
+    min-height: 40px;
+  }
+  .divider {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    width: 100%;
+    min-height: 40px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+  .divider :global(svg:last-child) {
+    order: 1;
+    transition: transform 0.15s;
+  }
+  .divider[aria-expanded='true'] :global(svg:last-child) {
+    transform: rotate(180deg);
+  }
+  .divider::after {
+    content: '';
+    flex: 1;
+    border-top: 1px solid var(--border);
   }
   .hint {
     text-align: center;

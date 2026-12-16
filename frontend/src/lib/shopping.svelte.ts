@@ -4,10 +4,12 @@ import { api } from './api';
 import { inventory } from './inventory.svelte';
 import { formatQty, plural, productKey, unitLabel } from './labels';
 import { toast } from './toast.svelte';
-import type { Item, PurchaseOut, ShoppingEntry } from './types';
+import type { Item, PurchaseOut, ShoppingEntry, Suggestion } from './types';
 
 class Shopping {
   entries = $state<ShoppingEntry[]>([]);
+  /** Compras sugeridas (media semanal de consumo): aparte, el usuario decide si añadirlas. */
+  suggestions = $state<Suggestion[]>([]);
   loaded = $state(false);
 
   /** clave de producto (nombre) → entrada: marca en inventario/catálogo qué está ya en la lista
@@ -20,7 +22,12 @@ class Shopping {
 
   async load() {
     try {
-      this.entries = await api.listShopping();
+      const [entries, suggestions] = await Promise.all([
+        api.listShopping(),
+        api.listSuggestions().catch(() => this.suggestions),
+      ]);
+      this.entries = entries;
+      this.suggestions = suggestions;
       this.loaded = true;
     } catch {
       /* el error de conexión ya lo muestra la vista de inventario */
@@ -65,6 +72,55 @@ class Shopping {
       entry.quantity = prev;
       toast.show(`No se pudo actualizar: ${(e as Error).message}`);
     }
+  }
+
+  /** Aceptar sugerencias: entran en la lista con su cantidad. Un solo Deshacer. */
+  async acceptSuggestions(list: Suggestion[]) {
+    const names = new Set(list.map((s) => s.name));
+    this.suggestions = this.suggestions.filter((s) => !names.has(s.name));
+    const added: ShoppingEntry[] = [];
+    try {
+      for (const s of list) {
+        const entry = await api.addShopping({ name: s.name, quantity: s.quantity });
+        added.push(entry);
+        this.upsert(entry);
+      }
+    } catch (e) {
+      toast.show(`No se pudo añadir: ${(e as Error).message}`);
+    }
+    await this.load();
+    if (!added.length) return;
+    toast.show(
+      added.length === 1
+        ? `«${added[0].name}» añadido a la compra`
+        : `${plural(added.length, 'sugerencia añadida', 'sugerencias añadidas')} a la compra`,
+      {
+        label: 'Deshacer',
+        run: async () => {
+          for (const e of added) await api.deleteShopping(e.id);
+          await this.load();
+        },
+      },
+    );
+  }
+
+  /** «Ahora no»: deja de sugerirse unos días (en el servidor: igual en todos los dispositivos). */
+  async dismissSuggestion(s: Suggestion) {
+    this.suggestions = this.suggestions.filter((x) => x !== s);
+    try {
+      await api.dismissSuggestion(s.name);
+    } catch (e) {
+      this.suggestions.push(s);
+      toast.show(`No se pudo descartar: ${(e as Error).message}`);
+      return;
+    }
+    toast.show(`«${s.name}» no se sugerirá esta semana`, {
+      label: 'Deshacer',
+      run: async () => {
+        await api.undismissSuggestion(s.name);
+        await this.load();
+      },
+    });
   }
 
   /** Quitar de la lista sin comprar. */

@@ -194,3 +194,13 @@ class Meta(Base):
 
     key: Mapped[str] = mapped_column(String(60), primary_key=True)
     value: Mapped[str] = mapped_column(String(200))
+
+
+class SuggestionDismissal(Base):
+    """Compra sugerida descartada («Ahora no»): no se vuelve a sugerir hasta `until` (incluido).
+    Clave = nombre del producto en minúsculas (casefold), como Product.key."""
+
+    __tablename__ = "suggestion_dismissals"
+
+    key: Mapped[str] = mapped_column(String(120), primary_key=True)
+    until: Mapped[date] = mapped_column(Date)

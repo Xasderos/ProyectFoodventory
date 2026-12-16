@@ -77,6 +77,16 @@ export interface ShoppingInput {
   quantity?: number | null;
 }
 
+/** Compra sugerida por la media semanal de consumo: no está en la lista hasta que se acepta. */
+export interface Suggestion {
+  name: string;
+  quantity: number; // lo que falta para una semana (redondeado ↑, envases del catálogo)
+  unit: Unit;
+  weekly: number; // media gastada por semana
+  stock: number; // lo que queda en casa
+  active_weeks: number;
+}
+
 export interface PurchaseOut {
   entry: ShoppingEntry; // la entrada tal como estaba (para deshacer)
   item: Item | null;

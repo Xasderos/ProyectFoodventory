@@ -18,6 +18,7 @@ const LAST_LOCATION_KEY = 'fv:lastLocation'; // + ':home' para el inventario del
 const KIND_KEY = 'fv:kind';
 const SORT_KEY = 'fv:sort';
 const SPENT_KEY = 'fv:showSpent';
+const SUGGEST_KEY = 'fv:showSuggest'; // '0' = plegadas (desplegadas por defecto)
 
 function readStorage(key: string): string | null {
   try {
@@ -79,6 +80,8 @@ class Ui {
   }
   /** Gastados desplegados bajo su divisor (orden «caduca antes»); plegados por defecto. */
   showSpent = $state(readStorage(SPENT_KEY) === '1');
+  /** Compras sugeridas desplegadas en la lista de la compra. */
+  showSuggest = $state(readStorage(SUGGEST_KEY) !== '0');
   /** Productos con varios lotes desplegados en el inventario (clave de producto). */
   expanded = new SvelteSet<string>();
 
@@ -101,6 +104,11 @@ class Ui {
   toggleSpent() {
     this.showSpent = !this.showSpent;
     writeStorage(SPENT_KEY, this.showSpent ? '1' : '');
+  }
+
+  toggleSuggest() {
+    this.showSuggest = !this.showSuggest;
+    writeStorage(SUGGEST_KEY, this.showSuggest ? '' : '0');
   }
 
   setShopGroup(g: ShopGroup) {
