@@ -7,7 +7,14 @@
   import { catalog } from '../catalog.svelte';
   import { dragScroll } from '../dragScroll';
   import { inventory } from '../inventory.svelte';
-  import { EXPIRY_PRESETS, LOW_ALERTS, productKey, UNITS } from '../labels';
+  import {
+    EXPIRY_PRESETS,
+    kindOf,
+    LOW_ALERTS,
+    openLimitByRules,
+    productKey,
+    UNITS,
+  } from '../labels';
   import { toast } from '../toast.svelte';
   import type { Product, ProductInput } from '../types';
   import LocationPicker from './LocationPicker.svelte';
@@ -27,6 +34,7 @@
       category: null,
       low_alert: 0,
       expiry_days: null,
+      open_days: null,
       aliases: [],
     };
   }
@@ -47,6 +55,9 @@
       addAlias();
     }
   }
+
+  /** Margen de abierto que pondrían las reglas (se muestra como sugerencia; vacío = reglas). */
+  const ruleOpenDays = $derived(openLimitByRules({ name: form.name, category: form.category }));
 
   const isPreset = $derived(EXPIRY_PRESETS.some((p) => p.days === form.expiry_days));
 
@@ -81,10 +92,16 @@
     saving = true;
     addAlias(); // lo escrito sin pulsar Intro también cuenta
     const days = form.expiry_days as number | null | undefined | '';
+    const open = form.open_days as number | null | undefined | '';
     const data: ProductInput = {
       ...form,
       quantity: Number(form.quantity) || 0,
       expiry_days: days === '' || days == null ? null : Math.max(0, Math.round(Number(days))),
+      // Vacío o igual que las reglas = sin fijar (sigue a las reglas si cambian).
+      open_days:
+        open === '' || open == null || Math.round(Number(open)) === ruleOpenDays
+          ? null
+          : Math.min(365, Math.max(1, Math.round(Number(open)))),
     };
     try {
       if (editing) await catalog.update(editing.id, data);
@@ -175,6 +192,22 @@
       </label>
     </fieldset>
 
+    {#if kindOf(form.location) === 'food'}
+      <label class="days">
+        <span>Abierto aguanta <small>(días; vacío = {ruleOpenDays} según su tipo)</small></span>
+        <input
+          type="number"
+          inputmode="numeric"
+          min="1"
+          max="365"
+          step="1"
+          placeholder={String(ruleOpenDays)}
+          class:custom={form.open_days != null && String(form.open_days) !== ''}
+          bind:value={form.open_days}
+        />
+      </label>
+    {/if}
+
     <label>
       Categoría
       <input bind:value={form.category} list="product-categories" maxlength="60" placeholder="Opcional" />
@@ -258,7 +291,8 @@
   .days input.custom {
     border-color: var(--accent);
   }
-  legend small {
+  legend small,
+  .days small {
     font-weight: 400;
     color: var(--text-muted);
   }

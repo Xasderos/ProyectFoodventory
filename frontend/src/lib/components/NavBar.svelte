@@ -143,6 +143,7 @@
   }
   /* Color de la cifra = aviso más grave */
   .bell.lvl-expired .pill,
+  .bell.lvl-opened .pill,
   .bell.lvl-red .pill {
     background: var(--exp-red);
     color: var(--surface);

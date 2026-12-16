@@ -11,6 +11,7 @@
 
   const HEADINGS: Record<AlertLevel, string> = {
     expired: 'Caducados',
+    opened: 'Abiertos hace demasiado',
     red: 'Caducan hoy o mañana',
     orange: 'Caducan en 3 días',
     empty: 'Agotados',
@@ -19,6 +20,7 @@
   };
   const BADGE: Record<AlertLevel, string> = {
     expired: 'expired',
+    opened: 'expired',
     red: 'red',
     orange: 'orange',
     empty: 'low',
@@ -137,7 +139,8 @@
     text-transform: uppercase;
     letter-spacing: 0.03em;
   }
-  h3.lvl-expired {
+  h3.lvl-expired,
+  h3.lvl-opened {
     color: var(--exp-red);
   }
   h3 span {

@@ -17,3 +17,5 @@ CLAUDE.md
 context.md
 ctx/
 .claude/
+test-results/
+playwright-report/

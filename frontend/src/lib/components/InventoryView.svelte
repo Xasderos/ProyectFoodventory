@@ -133,7 +133,8 @@
   const byName = (a: Group, b: Group) => name(a).localeCompare(name(b), 'es');
   const SORTERS: Record<Sort, (a: Group, b: Group) => number> = {
     // caduca antes primero, sin fecha al final, luego alfabético (igual que el backend)
-    expiry: (a, b) => exp(a).localeCompare(exp(b)) || byName(a, b),
+    // comparación ordinal: con localeCompare «~» (gastado) iría antes que las fechas
+    expiry: (a, b) => (exp(a) < exp(b) ? -1 : exp(a) > exp(b) ? 1 : 0) || byName(a, b),
     az: byName,
     za: (a, b) => byName(b, a),
     recent: (a, b) => bought(b).localeCompare(bought(a)) || byName(a, b),

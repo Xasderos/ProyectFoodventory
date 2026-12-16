@@ -1,7 +1,7 @@
 // Catálogo de productos ("modelos"). El backend lo actualiza solo con cada alta/edición del
 // inventario; aquí se lista, se usa para precargar el formulario de alta y se edita a mano.
 import { api } from './api';
-import { plural, productKey } from './labels';
+import { plural, productKey, setOpenOverride } from './labels';
 import { toast } from './toast.svelte';
 import type { Product, ProductInput } from './types';
 
@@ -16,6 +16,10 @@ class Catalog {
       ...this.products.map((p) => [productKey(p.name), p] as const),
     ]),
   );
+
+  constructor() {
+    setOpenOverride((name) => this.find(name)?.open_days);
+  }
 
   find(name: string): Product | undefined {
     return name.trim() ? this.byKey.get(productKey(name)) : undefined;

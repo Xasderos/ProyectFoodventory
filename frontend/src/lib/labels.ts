@@ -227,9 +227,26 @@ const OPEN_LIMITS: [RegExp, number][] = [
 ];
 type OpenLot = Pick<Item, 'expiry_date' | 'opened_on'> & Partial<Pick<Item, 'name' | 'category'>>;
 
-export function openLimit(lot: Partial<Pick<Item, 'name' | 'category'>>): number {
+/** Margen según las reglas (sin mirar el catálogo). */
+export function openLimitByRules(lot: Partial<Pick<Item, 'name' | 'category'>>): number {
   const text = norm(`${lot.category ?? ''} ${lot.name ?? ''}`);
   return OPEN_LIMITS.find(([re]) => re.test(text))?.[1] ?? OPEN_DAYS;
+}
+
+/** Margen fijado a mano en el catálogo (lo registra `catalog`; leerlo es reactivo). */
+let openOverride: (name: string) => number | null | undefined = () => null;
+export function setOpenOverride(fn: typeof openOverride) {
+  openOverride = fn;
+}
+
+export function openLimit(lot: Partial<Pick<Item, 'name' | 'category'>>): number {
+  return (lot.name && openOverride(lot.name)) || openLimitByRules(lot);
+}
+
+/** Días abierto pasado el margen (>0 = hay que revisarlo), o null si no está abierto. */
+export function openOverdue(lot: OpenLot): number | null {
+  const n = daysUntil(lot.opened_on ?? null);
+  return n === null ? null : -n - openLimit(lot);
 }
 
 /** Prioridad progresiva de lo abierto: el primer tercio del margen no cambia nada; desde ahí cuenta
@@ -253,18 +270,24 @@ export function effectiveExpiry(lot: OpenLot): { date: string | null; byOpen: bo
 
 /** Badge 📭: texto por días abierto; color = urgencia de su caducidad por apertura (la misma que
  * usa el aviso), verde mientras no cuenta. */
-export type OpenState = 'fresh' | 'yellow' | 'orange' | 'red';
+export type OpenState = 'fresh' | 'yellow' | 'orange' | 'red' | 'over';
 
 export function openedInfo(
   lot: OpenLot | null | undefined,
-): { state: OpenState; text: string } | null {
+): { state: OpenState; text: string; limit: number } | null {
   const n = daysUntil(lot?.opened_on ?? null);
   if (!lot || n === null) return null;
   const days = Math.max(0, -n);
   const s = expiryInfo(openExpiry(lot)).state;
   return {
-    state: s === 'yellow' || s === 'orange' || s === 'red' ? s : 'fresh',
+    state:
+      openOverdue(lot)! > 0
+        ? 'over'
+        : s === 'yellow' || s === 'orange' || s === 'red'
+          ? s
+          : 'fresh',
     text: days === 0 ? 'Abierto hoy' : days === 1 ? 'Abierto ayer' : `Abierto hace ${days} días`,
+    limit: openLimit(lot),
   };
 }
 

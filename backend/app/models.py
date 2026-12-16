@@ -128,6 +128,8 @@ class Product(Base):
     low_alert: Mapped[int | None] = mapped_column(Integer)  # defecto 0 en schemas
     # Vida útil: días desde el alta hasta la caducidad. None = sin fecha.
     expiry_days: Mapped[int | None] = mapped_column(Integer)
+    # Días que aguanta abierto fijados a mano. None = reglas por categoría/nombre (frontend).
+    open_days: Mapped[int | None] = mapped_column(Integer)
     # Otros nombres del mismo producto (p. ej. cómo sale en el ticket). Se tratan igual que el
     # nombre: al dar de alta/comprar con un alias se usa el producto (services/catalog.find).
     aliases: Mapped[list[str]] = mapped_column(JSON, default=list)

@@ -1,14 +1,33 @@
 // Resumen de avisos del inventario (campana de la navegación), uno por producto con su aviso más
-// urgente. Prioridad: caducado > caduca ≤1 día > ≤3 días > agotado > ≤7 días > queda poco.
-// Lo abierto cuenta con su caducidad efectiva (`effectiveExpiry`).
+// urgente. Prioridad: caducado > abierto pasado de margen > caduca ≤1 día > ≤3 días > agotado >
+// ≤7 días > queda poco. Lo abierto cuenta con su caducidad efectiva (`effectiveExpiry`).
 import { inventory } from './inventory.svelte';
-import { consumeOrder, isLow, kindOf, lotUrgency, shortDate } from './labels';
+import {
+  consumeOrder,
+  daysUntil,
+  effectiveExpiry,
+  isLow,
+  kindOf,
+  lotUrgency,
+  openLimit,
+  openLot,
+  openOverdue,
+  shortDate,
+} from './labels';
 import { shopping } from './shopping.svelte';
 import type { Item, Kind } from './types';
 
-export type AlertLevel = 'expired' | 'red' | 'orange' | 'empty' | 'yellow' | 'low';
+export type AlertLevel = 'expired' | 'opened' | 'red' | 'orange' | 'empty' | 'yellow' | 'low';
 
-export const ALERT_ORDER: AlertLevel[] = ['expired', 'red', 'orange', 'empty', 'yellow', 'low'];
+export const ALERT_ORDER: AlertLevel[] = [
+  'expired',
+  'opened',
+  'red',
+  'orange',
+  'empty',
+  'yellow',
+  'low',
+];
 
 export interface Alert {
   key: string; // clave de producto
@@ -33,9 +52,19 @@ class Alerts {
           level: 'expired',
           text: `Caducado el ${shortDate(flagged.expiry_date!)}`,
         });
+      // Abierto pasado de su margen (catálogo o reglas): revisar si sigue bueno.
+      const open = openLot(lots);
+      const over = open && openOverdue(open)! > 0;
+      if (over)
+        found.push({
+          level: 'opened',
+          text: `Abierto hace ${-daysUntil(open.opened_on)!} días (aguanta ${openLimit(open)})`,
+        });
       const next = consumeOrder(lots.filter((l) => l.quantity > 0))[0];
-      const e = next && lotUrgency(next); // abierto ≥2 d sube progresivamente
-      if (e && ['expired', 'red', 'orange', 'yellow'].includes(e.state))
+      const e = next && lotUrgency(next); // abierto ≥⅓ del margen sube progresivamente
+      // Si ya avisa como pasado de margen, no repite el mismo lote por apertura.
+      const dup = over && next === open && effectiveExpiry(next).byOpen;
+      if (e && !dup && ['expired', 'red', 'orange', 'yellow'].includes(e.state))
         found.push({ level: e.state as AlertLevel, text: e.text });
       if (isLow(lots)) {
         const empty = lots.every((l) => l.quantity <= 0);

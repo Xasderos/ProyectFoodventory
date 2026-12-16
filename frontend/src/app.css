@@ -270,7 +270,12 @@ textarea {
   background: var(--exp-red);
   color: var(--surface);
 }
-/* Abierto: color de su caducidad por apertura, como el aviso (labels.ts openedInfo). */
+/* Abierto: color de su caducidad por apertura, como el aviso (labels.ts openedInfo); pasado el
+   margen, como caducado. */
+.badge.open-over {
+  background: var(--exp-red);
+  color: var(--surface);
+}
 .badge.open-fresh {
   background: var(--ok-bg);
   color: var(--accent);

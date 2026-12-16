@@ -1,5 +1,5 @@
 # Atajos de desarrollo. `make help` para ver la lista.
-.PHONY: help setup dev-api dev-web test lint check migration up wait deploy down logs backup
+.PHONY: help setup dev-api dev-web test e2e lint check migration up wait deploy down logs backup
 
 BE = cd backend &&
 PY = .venv/bin
@@ -19,6 +19,9 @@ dev-web:         ## Frontend con recarga en :5173 (proxy /api -> :8000)
 
 test:            ## Tests del backend
 	$(BE) $(PY)/pytest -q
+
+e2e:             ## Tests E2E (Playwright; 1.ª vez: cd frontend && npx playwright install chromium)
+	cd frontend && npm run e2e
 
 lint:            ## Lint + formato (corrige)
 	$(BE) $(PY)/ruff check . --fix && $(PY)/ruff format .

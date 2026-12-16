@@ -279,7 +279,9 @@
     </label>
     {#if openedNow}
       <div class="catalog-line opened">
-        <span class="badge open-{openedNow.info.state}"><Icon name="opened" /> {openedNow.info.text}</span>
+        <span class="badge open-{openedNow.info.state}" title="Aguanta abierto {openedNow.info.limit} días"
+          ><Icon name="opened" /> {openedNow.info.text}</span
+        >
         <label class="opened-date">
           Desde
           <input

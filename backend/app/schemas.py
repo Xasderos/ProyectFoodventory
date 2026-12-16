@@ -193,6 +193,7 @@ class ProductBase(_Normalize):
     category: str | None = Field(default=None, max_length=60)
     low_alert: LowAlert | None = 0
     expiry_days: int | None = Field(default=None, ge=0, le=3650)
+    open_days: int | None = Field(default=None, ge=1, le=365)
     aliases: list[str] = Field(default_factory=list, max_length=30)
 
     @model_validator(mode="after")
@@ -225,6 +226,7 @@ class ProductUpdate(_Normalize):
     category: str | None = Field(default=None, max_length=60)
     low_alert: LowAlert | None = None
     expiry_days: int | None = Field(default=None, ge=0, le=3650)
+    open_days: int | None = Field(default=None, ge=1, le=365)
     aliases: list[str] | None = Field(default=None, max_length=30)
 
     @model_validator(mode="after")
