@@ -339,7 +339,7 @@
         <li id="expired-{lot.id}" role="alert">
           <span class="icon"><Icon name="alert" /></span>
           <div class="msg">
-            <strong>CADUCADO · {lot.name}</strong>
+            <strong>Caducado · {lot.name}</strong>
             <small
               >Caducó el {shortDate(lot.expiry_date!)}. Se ha dado por agotado (había {formatQty(
                 lot.expired_qty!,
@@ -421,7 +421,7 @@
         {/if}
       {/each}
     </ul>
-    <p class="hint">Desliza ← para añadir a la compra · → para eliminar</p>
+    <p class="hint">Desliza ← a la compra · → eliminar</p>
   {/if}
 </main>
 
@@ -486,15 +486,15 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--sp-2) var(--sp-3);
-    padding: var(--sp-3);
+    padding: var(--sp-3) var(--sp-4);
     border-radius: var(--radius);
-    background: var(--exp-red);
-    color: var(--surface);
-    box-shadow: 0 0 0 3px var(--exp-red-bg);
+    background: var(--exp-red-bg);
+    border: 1px solid color-mix(in srgb, var(--exp-red) 35%, transparent);
+    box-shadow: inset 4px 0 0 var(--exp-red);
   }
   .expired .icon {
-    font-size: 1.6rem;
-    animation: pulse 1.6s ease-in-out infinite;
+    font-size: 1.4rem;
+    color: var(--exp-red);
   }
   .expired .msg {
     flex: 1;
@@ -502,7 +502,12 @@
     display: grid;
   }
   .expired strong {
-    letter-spacing: 0.02em;
+    font-weight: 600;
+    color: var(--exp-red);
+  }
+  .expired small {
+    color: var(--text-muted);
+    font-size: 0.85rem;
   }
   .expired .actions {
     display: flex;
@@ -512,15 +517,16 @@
   .expired button {
     min-height: 40px;
     padding: 0 var(--sp-3);
-    border-radius: var(--radius);
-    border: 2px solid var(--surface);
-    background: transparent;
-    color: var(--surface);
-    font-weight: 700;
+    border-radius: var(--radius-ctl);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 500;
   }
   .expired button.keep {
-    background: var(--surface);
-    color: var(--exp-red);
+    border-color: var(--text);
+    background: var(--text);
+    color: var(--surface);
   }
   .searchrow {
     display: flex;
@@ -529,30 +535,31 @@
   }
   .kinds {
     display: flex;
-    gap: 2px;
-    padding: 3px;
-    border-radius: 999px;
+    gap: var(--sp-1);
+    padding: var(--sp-1);
+    border-radius: var(--radius);
     background: var(--chip);
     flex: none;
   }
   .kinds button {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    min-height: 38px;
+    gap: var(--sp-2);
+    min-height: 36px;
     min-width: 40px;
     justify-content: center;
     padding: 0 var(--sp-3);
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--radius-sm);
     background: transparent;
     color: var(--text-muted);
-    font-weight: 600;
+    font-weight: 500;
+    transition: background-color 0.15s var(--ease);
   }
   .kinds button.active {
     background: var(--surface);
     color: var(--text);
-    box-shadow: 0 1px 3px rgb(0 0 0 / 0.15);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
   }
   @media (max-width: 560px) {
     .klabel {
@@ -580,9 +587,10 @@
     border-radius: 999px;
     background: var(--danger);
     color: #fff;
-    font-size: 0.7rem;
-    font-weight: 700;
+    font-size: 0.75rem;
+    font-weight: 600;
     line-height: 18px;
+    font-variant-numeric: tabular-nums;
   }
   .filters {
     display: grid;
@@ -593,8 +601,8 @@
     gap: 2px;
   }
   .flabel {
-    font-size: 0.75rem;
-    font-weight: 600;
+    font-size: 0.8rem;
+    font-weight: 500;
     color: var(--text-muted);
   }
   .filters .link {
@@ -604,15 +612,15 @@
     border: 0;
     background: none;
     color: var(--accent);
-    font-weight: 600;
+    font-weight: 500;
   }
   .tabs {
     padding-block: 2px; /* deja ver el anillo de foco */
   }
   .count {
     opacity: 0.7;
-    font-weight: 500;
-    margin-left: 2px;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
   }
   .hint {
     text-align: center;

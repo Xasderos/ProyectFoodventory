@@ -31,8 +31,11 @@
   --sp-3: 12px;
   --sp-4: 16px;
   --sp-6: 32px;
+  --radius-sm: 8px; /* badges, controles pequeños */
+  --radius-ctl: 10px; /* chips y botones dentro de tarjetas */
   --radius: 12px;
-  --radius-lg: 18px;
+  --radius-lg: 16px;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
   --max-w: 760px;
 
   color-scheme: light;
@@ -131,7 +134,7 @@ textarea {
   min-height: 44px;
   padding: 0 var(--sp-4);
   border-radius: var(--radius);
-  font-weight: 600;
+  font-weight: 500;
   border: 1px solid transparent;
 }
 .primary {
@@ -182,10 +185,10 @@ textarea {
   align-items: center;
   padding: 0 var(--sp-4);
   border-radius: var(--radius);
-  font-weight: 700;
+  font-weight: 500;
   color: var(--text-muted);
   background: var(--chip);
-  transition: background 0.15s;
+  transition: background-color 0.15s var(--ease);
 }
 .under.shop {
   justify-content: flex-end;
@@ -232,14 +235,17 @@ textarea {
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   min-height: 40px;
   border: 1px solid var(--border);
   background: var(--surface);
-  border-radius: 999px;
-  padding: 6px 14px;
-  font-weight: 600;
+  border-radius: var(--radius-ctl);
+  padding: 0 var(--sp-3);
+  font-weight: 500;
   white-space: nowrap;
+  transition:
+    background-color 0.15s var(--ease),
+    border-color 0.15s var(--ease);
 }
 .chip.active {
   background: var(--accent);
@@ -247,11 +253,14 @@ textarea {
   color: var(--on-accent);
 }
 
-/* Etiquetas de estado (caducidad, queda poco). Colores de caducidad: ver --exp-*. */
+/* Etiquetas de estado (caducidad, queda poco). Colores de caducidad: ver --exp-*.
+   Firma: como la etiqueta de fecha de un bote → esquinas casi rectas y cifras tabulares. */
 .badge {
-  padding: 1px 8px;
-  border-radius: 999px;
-  font-weight: 600;
+  padding: 2px var(--sp-2);
+  border-radius: var(--radius-sm);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   background: var(--chip);
 }
 .badge.yellow {
@@ -307,6 +316,7 @@ textarea {
   padding: calc(var(--sp-2) + env(safe-area-inset-top)) var(--sp-4) var(--sp-2);
   background: color-mix(in srgb, var(--bg) 92%, transparent);
   backdrop-filter: blur(8px);
+  grid-template-columns: minmax(0, 1fr); /* sin esto, un hijo ancho desborda en móvil */
   border-bottom: 1px solid var(--border);
 }
 main {
@@ -317,6 +327,7 @@ main {
   margin: 0;
   padding: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* las tarjetas encogen en vez de desbordar */
   gap: var(--sp-2);
 }
 .state {
@@ -407,13 +418,14 @@ dialog.sheet::backdrop {
   flex: 1;
   margin: 0;
   font-size: 1.15rem;
+  font-weight: 600;
 }
 .sheet label {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
   font-size: 0.85rem;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-muted);
 }
 .sheet .grow {
@@ -434,16 +446,16 @@ dialog.sheet::backdrop {
 }
 .sheet legend {
   font-size: 0.85rem;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-muted);
-  margin-bottom: 4px;
+  margin-bottom: var(--sp-1);
 }
 .sheet .link {
   align-self: flex-start;
   background: none;
   border: 0;
   color: var(--accent);
-  font-weight: 600;
+  font-weight: 500;
   padding: 0;
 }
 .sheet .link.muted {
@@ -459,7 +471,7 @@ dialog.sheet::backdrop {
   font-size: 0.9rem;
 }
 
-/* Latido para avisos que no deben pasar desapercibidos (caducados) */
+/* Latido: solo para lo que está vivo de verdad (micrófono grabando). */
 @keyframes pulse {
   50% {
     transform: scale(1.12);

@@ -71,7 +71,7 @@
   <NavBar />
   <SearchBox
     bind:value={query}
-    placeholder="Buscar receta o ingrediente…"
+    placeholder="Buscar receta o ingrediente"
     label="Buscar recetas"
     resettable={tab !== 'suggested' || category !== null}
     onreset={reset}
@@ -136,11 +136,11 @@
               {/if}{s.recipe.name}</span
             >
             <span class="meta">
-              {#if s.missing === 0}<span class="badge open-fresh"><Icon name="check" /> Tienes todo</span>
-              {:else}<span class="badge {s.missing <= MAX_MISSING ? 'yellow' : 'low'}"
+              {#if s.missing === 0}<span class="need ok"><Icon name="check" /> Tienes todo</span>
+              {:else}<span class="need {s.missing <= MAX_MISSING ? 'some' : 'many'}"
                   >Falta{s.missing > 1 ? 'n' : ''}: {miss.join(', ')}</span
                 >{/if}
-              {#if s.urgent.length}<span class="badge orange"><Icon name="hourglass" /> Aprovecha: {s.urgent.join(', ')}</span
+              {#if s.urgent.length}<span class="need use"><Icon name="hourglass" /> Aprovecha: {s.urgent.join(', ')}</span
                 >{/if}
               {#if s.recipe.minutes}<span><Icon name="clock" /> {s.recipe.minutes} min</span>{/if}
               <span>{s.have}/{s.total}</span>
@@ -199,7 +199,7 @@
     flex: 1;
     min-width: 0;
     display: grid;
-    gap: 4px;
+    gap: var(--sp-1);
     justify-items: start;
     padding: var(--sp-2);
     text-align: left;
@@ -219,9 +219,26 @@
   .meta {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px 10px;
-    font-size: 0.8rem;
+    gap: var(--sp-1) var(--sp-3);
+    font-size: 0.85rem;
     color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  /* Estado de la receta en texto con color, sin fondo: la lista no parece un aviso continuo. */
+  .need {
+    font-weight: 500;
+  }
+  .need.ok {
+    color: var(--accent);
+  }
+  .need.some {
+    color: var(--exp-yellow);
+  }
+  .need.many {
+    color: var(--text-muted);
+  }
+  .need.use {
+    color: var(--exp-orange);
   }
   .cart {
     flex: none;

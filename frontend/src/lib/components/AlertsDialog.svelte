@@ -134,17 +134,17 @@
   }
   h3 {
     margin: 0;
-    font-size: 0.85rem;
+    font-size: 0.9rem;
+    font-weight: 500;
     color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
   }
   h3.lvl-expired,
   h3.lvl-opened {
     color: var(--exp-red);
   }
   h3 span {
-    font-weight: 500;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
   }
   ul {
     list-style: none;

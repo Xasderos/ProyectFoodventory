@@ -126,6 +126,7 @@
 <style>
   .controls {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--sp-2);
   }
@@ -135,6 +136,7 @@
     gap: var(--sp-2);
   }
   select {
+    flex: none;
     width: auto;
   }
   .row {

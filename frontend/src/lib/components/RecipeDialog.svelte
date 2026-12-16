@@ -208,7 +208,7 @@
     flex: none;
     width: 1.4em;
     text-align: center;
-    font-weight: 700;
+    font-weight: 600;
   }
   .ok .mark {
     color: var(--accent);

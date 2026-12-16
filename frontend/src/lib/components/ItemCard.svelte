@@ -360,7 +360,7 @@
     position: relative;
     overflow: hidden;
     touch-action: pan-y; /* scroll vertical nativo; el horizontal es el gesto de deslizar */
-    transition: transform 0.2s ease-out;
+    transition: transform 0.2s var(--ease);
     display: flex;
     align-items: center;
     gap: var(--sp-2);
@@ -380,7 +380,7 @@
   .toggle {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--sp-1);
   }
   .caret {
     display: inline-block;
@@ -392,12 +392,16 @@
   .open-btn {
     flex: none;
     min-height: 40px;
-    padding: 0 10px;
-    border: 1px dashed var(--border);
-    border-radius: 999px;
+    padding: 0 var(--sp-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-ctl);
     background: none;
     color: var(--text-muted);
-    font-size: 0.8rem;
+    font-size: 0.85rem;
+    transition: background-color 0.15s var(--ease);
+  }
+  .open-btn:hover {
+    background: var(--chip);
   }
   .freeze-btn {
     width: 40px;
@@ -416,8 +420,9 @@
     right: 0;
     bottom: 0;
     height: 3px;
-    background: linear-gradient(to right, var(--bar) var(--pct), var(--chip) var(--pct));
-    --bar: var(--accent);
+    background: linear-gradient(to right, var(--bar) var(--pct), transparent var(--pct));
+    /* Neutra: el color de la lista es para la caducidad; solo «queda poco» se tiñe. */
+    --bar: color-mix(in srgb, var(--text-muted) 30%, transparent);
     pointer-events: none;
   }
   .stock.low {
@@ -436,7 +441,7 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 4px;
+    gap: var(--sp-1);
     padding: var(--sp-1) var(--sp-3);
     text-align: left;
     background: none;
@@ -454,9 +459,23 @@
   .meta {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px 10px;
+    gap: var(--sp-1) var(--sp-2);
     font-size: 0.8rem;
     color: var(--text-muted);
+  }
+  /* Móvil estrecho: nombre y avisos a lo ancho; los controles bajan a una segunda línea a la
+     derecha (si no, el nombre se corta a 3–4 letras). */
+  @media (max-width: 480px) {
+    .card {
+      flex-wrap: wrap;
+      row-gap: 0;
+    }
+    .body {
+      flex-basis: 100%;
+    }
+    .card > :nth-child(2) {
+      margin-left: auto;
+    }
   }
   /* Franja lateral con el color del aviso: se ve de un vistazo al recorrer la lista. */
   .card.exp-yellow {
@@ -495,7 +514,7 @@
     top: -1.1em;
     transform: translateX(-50%);
     font-size: 0.75rem;
-    font-weight: 700;
+    font-weight: 600;
     color: var(--accent);
     pointer-events: none;
     animation: rise 0.9s ease-out forwards;

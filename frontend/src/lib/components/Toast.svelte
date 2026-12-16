@@ -40,7 +40,7 @@
     background: none;
     border: 0;
     color: var(--toast-action);
-    font-weight: 700;
+    font-weight: 600;
     padding: 0;
   }
 </style>

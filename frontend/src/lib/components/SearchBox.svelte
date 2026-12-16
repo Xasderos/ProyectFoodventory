@@ -5,7 +5,7 @@
 
   let {
     value = $bindable(''),
-    placeholder = 'Buscar…',
+    placeholder = 'Buscar',
     label,
     id,
     resettable = false,

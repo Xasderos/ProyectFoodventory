@@ -65,7 +65,7 @@
   <NavBar />
   <SearchBox
     bind:value={query}
-    placeholder="Buscar en el catálogo…"
+    placeholder="Buscar en el catálogo"
     label="Buscar en el catálogo"
     resettable={kind !== null || category !== null}
     onreset={() => {

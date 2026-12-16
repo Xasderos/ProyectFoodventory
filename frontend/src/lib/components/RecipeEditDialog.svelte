@@ -164,7 +164,7 @@
               oninput={() => onIngName(r)}
               list="recipe-products"
               maxlength="250"
-              placeholder={n === 0 ? 'Ej. Huevos' : 'Otro ingrediente…'}
+              placeholder={n === 0 ? 'Ej. Huevos' : 'Otro ingrediente'}
               autocomplete="off"
               aria-label="Ingrediente {n + 1}"
             />
@@ -198,7 +198,7 @@
 
     <label>
       Preparación <small>(un paso por línea)</small>
-      <textarea bind:value={steps} rows="5" placeholder="Pela y corta las patatas…"></textarea>
+      <textarea bind:value={steps} rows="5" placeholder="Pela y corta las patatas"></textarea>
     </label>
 
     <footer>

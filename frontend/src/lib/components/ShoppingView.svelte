@@ -119,7 +119,7 @@
       bind:value={name}
       list="shopping-suggestions"
       {onpaste}
-      placeholder="Añadir a la lista… (p. ej. Pan)"
+      placeholder="Añadir a la lista"
       aria-label="Añadir a la lista"
       autocomplete="off"
       enterkeyhint="done"
@@ -231,7 +231,7 @@
         </ul>
       </section>
     {/each}
-    <p class="hint">Desliza ← al comprarlo (se suma al inventario) · → para quitarlo.</p>
+    <p class="hint">Desliza ← comprado, pasa al inventario · → quitar</p>
   {/if}
 </main>
 
@@ -275,15 +275,15 @@
   h3 {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--sp-2);
     margin: 0 0 var(--sp-2);
-    font-size: 0.85rem;
+    font-size: 0.9rem;
+    font-weight: 500;
     color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
   }
   h3 span {
-    font-weight: 500;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
     opacity: 0.8;
   }
   .suggest {

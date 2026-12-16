@@ -65,13 +65,14 @@
     position: relative;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 6px 0;
+    gap: var(--sp-2);
+    padding: var(--sp-2) 0;
     font-size: 1.05rem;
-    font-weight: 700;
+    font-weight: 500;
     color: var(--text-muted);
     text-decoration: none;
-    border-bottom: 3px solid transparent;
+    border-bottom: 2px solid transparent;
+    transition: color 0.15s var(--ease);
   }
   a[aria-current='page'] {
     color: var(--accent);
@@ -107,9 +108,8 @@
       gap: 0;
       min-height: 44px;
       padding: 2px 0;
-      font-size: 0.68rem;
-      font-weight: 600;
-      border-bottom-width: 2px;
+      font-size: 0.75rem;
+      font-weight: 500;
     }
     .ico {
       display: block;
@@ -118,12 +118,12 @@
     }
     a .pill {
       position: absolute;
-      top: -2px;
-      left: calc(50% + 6px);
+      top: 0;
+      left: calc(50% + var(--sp-2));
       min-width: 18px;
       line-height: 18px;
-      font-size: 0.7rem;
-      padding: 0 4px;
+      font-size: 0.75rem;
+      padding: 0 var(--sp-1);
     }
   }
   .bell {
@@ -139,7 +139,7 @@
   .bell .pill {
     position: absolute;
     top: -2px;
-    right: -6px;
+    right: -4px;
   }
   /* Color de la cifra = aviso más grave */
   .bell.lvl-expired .pill,
@@ -147,9 +147,6 @@
   .bell.lvl-red .pill {
     background: var(--exp-red);
     color: var(--surface);
-  }
-  .bell.lvl-expired .pill {
-    animation: pulse 1.6s ease-in-out infinite;
   }
   .bell.lvl-orange .pill {
     background: var(--exp-orange);
@@ -172,13 +169,15 @@
     padding: var(--sp-2);
   }
   .pill {
-    min-width: 22px;
-    padding: 0 6px;
+    min-width: 20px;
+    padding: 0 var(--sp-1);
     border-radius: 999px;
-    background: var(--accent);
-    color: var(--on-accent);
-    font-size: 0.8rem;
-    line-height: 22px;
+    background: var(--chip);
+    color: var(--text);
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 20px;
     text-align: center;
+    font-variant-numeric: tabular-nums;
   }
 </style>
