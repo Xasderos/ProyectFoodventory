@@ -17,6 +17,7 @@ const SHOP_GROUP_KEY = 'fv:shopGroup';
 const LAST_LOCATION_KEY = 'fv:lastLocation'; // + ':home' para el inventario del hogar
 const KIND_KEY = 'fv:kind';
 const SORT_KEY = 'fv:sort';
+const SPENT_KEY = 'fv:showSpent';
 
 function readStorage(key: string): string | null {
   try {
@@ -76,6 +77,8 @@ class Ui {
   get filtered() {
     return this.show !== 'all' || this.categories.size > 0;
   }
+  /** Gastados desplegados bajo su divisor (orden «caduca antes»); plegados por defecto. */
+  showSpent = $state(readStorage(SPENT_KEY) === '1');
   /** Productos con varios lotes desplegados en el inventario (clave de producto). */
   expanded = new SvelteSet<string>();
 
@@ -95,6 +98,11 @@ class Ui {
     writeStorage(SORT_KEY, s);
   }
 
+  toggleSpent() {
+    this.showSpent = !this.showSpent;
+    writeStorage(SPENT_KEY, this.showSpent ? '1' : '');
+  }
+
   setShopGroup(g: ShopGroup) {
     this.shopGroup = g;
     writeStorage(SHOP_GROUP_KEY, g);
@@ -112,6 +120,7 @@ class Ui {
     this.tab = 'all';
     this.query = '';
     this.clearFilters();
+    this.showSpent = true; // puede ir a un agotado (sin guardar: es temporal)
     this.focus = selector;
     if (this.view !== 'inventory') location.hash = '#/';
   }

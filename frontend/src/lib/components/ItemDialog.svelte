@@ -224,7 +224,7 @@
   // Lote abierto (estado en vivo: «Marcar como cerrado» lo cambia sin cerrar el diálogo).
   const openedNow = $derived.by(() => {
     const lot = editing && inventory.items.find((i) => i.id === editing!.id);
-    const info = lot ? openedInfo(lot.opened_on) : null;
+    const info = lot ? openedInfo(lot) : null;
     return lot && info ? { lot, info } : null;
   });
 

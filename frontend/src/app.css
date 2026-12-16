@@ -270,7 +270,7 @@ textarea {
   background: var(--exp-red);
   color: var(--surface);
 }
-/* Abierto: verde ≤2 días, amarillo 3–4, rojo ≥5 (labels.ts openedInfo). */
+/* Abierto: color de su caducidad por apertura, como el aviso (labels.ts openedInfo). */
 .badge.open-fresh {
   background: var(--ok-bg);
   color: var(--accent);
@@ -278,6 +278,10 @@ textarea {
 .badge.open-yellow {
   background: var(--exp-yellow-bg);
   color: var(--exp-yellow);
+}
+.badge.open-orange {
+  background: var(--exp-orange-bg);
+  color: var(--exp-orange);
 }
 .badge.open-red {
   background: var(--exp-red-bg);

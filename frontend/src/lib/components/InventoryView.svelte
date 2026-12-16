@@ -382,8 +382,17 @@
   {:else}
     <ul class="list">
       {#each groups as g, i (g.key)}
-        {#if i === firstSpent}<li class="divider" aria-hidden="true">Gastados</li>{/if}
-        {#if g.lots.length === 1}
+        {#if i === firstSpent}
+          <li>
+            <button class="divider" aria-expanded={ui.showSpent} onclick={() => ui.toggleSpent()}>
+              Gastados ({groups.length - firstSpent})
+              <Icon name="chevron" />
+            </button>
+          </li>
+        {/if}
+        {#if firstSpent >= 0 && i >= firstSpent && !ui.showSpent}
+          <!-- plegado -->
+        {:else if g.lots.length === 1}
           <ItemCard
             item={g.head}
             showLocation={ui.tab === 'all'}
@@ -445,9 +454,23 @@
     display: flex;
     align-items: center;
     gap: var(--sp-2);
+    width: 100%;
+    min-height: 40px;
     margin-top: var(--sp-2);
+    padding: 0;
+    border: 0;
+    background: none;
     color: var(--text-muted);
+    font: inherit;
     font-size: 0.85rem;
+    cursor: pointer;
+  }
+  .divider :global(svg) {
+    order: 1;
+    transition: transform 0.15s;
+  }
+  .divider[aria-expanded='true'] :global(svg) {
+    transform: rotate(180deg);
   }
   .divider::after {
     content: '';

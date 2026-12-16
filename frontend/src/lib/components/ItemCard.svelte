@@ -77,7 +77,7 @@
   );
   // Abierto: el lote de esta tarjeta o, en grupo/suelta, el abierto hace más tiempo.
   const openedLot = $derived(nested ? openLot([item]) : openLot(shown));
-  const opened = $derived(openedInfo(openedLot?.opened_on ?? null));
+  const opened = $derived(openedInfo(openedLot));
   // En el hogar no se marca «abierto» (no caduca al abrirlo).
   const canOpen = $derived(!nested && !openedLot && qty > 0 && kindOf(item.location) === 'food');
   // Congelado: el lote del congelador que lleva más tiempo. Botón de un toque: congela el lote del
